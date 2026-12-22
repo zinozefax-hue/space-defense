@@ -237,7 +237,7 @@
   function drawHeld(c, held, t) {
     const spot = held.spot, [u, v] = spot.ok ? P(spot.x, spot.y) : [(spot.sx - view.x) / view.hw, (spot.sy - view.y) / view.hw], lift = 0.12 + Math.sin(t * 6) * 0.03;
     if (spot.ok) { const r = held.reach * Math.SQRT2; oval(c, u, v, r, r * K, 'rgba(255,160,80,.28)'); ring(c, u, v, r, '#fff8f0', 3.5 / view.hw); ring(c, u, v, r, '#dc4a38', 1.6 / view.hw); }
-    c.save(); c.translate(u, v - (spot.ok ? lift : 0)); c.globalAlpha = spot.ok ? 1 : 0.7; A.keg(c, 0.1, 0.1, 0, 2); c.restore();
+    c.save(); c.translate(u, v - (spot.ok ? lift : 0)); c.globalAlpha = spot.ok ? 1 : 0.7; A.keg(c, 0.1, 0.1, 0, 2.7); c.restore();
   }
   // The point of the path nearest to a point on the screen
   function pathAt(sx, sy) {
@@ -287,8 +287,8 @@
       drawTower(c, w.type, w.x, w.y, grown(w), angle, kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
     }]);
     for (const b of g.barrels) list.push([b.x + b.y - 0.1, () => {
-      const [u, v] = P(b.x, b.y); oval(c, u + 0.12, v + 0.14, 0.27, 0.1, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2);
-      if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.42); oval(c, a, d, 0.06, 0.06, '#fff1b8'); oval(c, a, d, 0.035, 0.035, '#ff5f3c'); }
+      const [u, v] = P(b.x, b.y); oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
+      if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.56); oval(c, a, d, 0.08, 0.08, '#fff1b8'); oval(c, a, d, 0.047, 0.047, '#ff5f3c'); }
     }]);
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
     movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);

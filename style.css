@@ -87,6 +87,7 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
 #sheet .best { color: var(--gold); font-weight: 700; }
 .version { color: var(--dim); text-align: center; font-size: 13px; }
 .parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: #f1bccf; }
+@media (max-width: 385px) { .card b { font-size: 12px; } }
 @media (max-width: 420px) { header { gap: 12px; padding-inline: 10px; } .tools button { width: 42px; } }
 .parade canvas { flex: 0 1 70px; min-width: 0; width: 0; aspect-ratio: 1; }
 .stars { display: flex; gap: 6px; font-size: 54px; line-height: 1; color: var(--deep); }
@@ -127,7 +128,8 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
   .card canvas { width: 34px; height: 34px; }
   #ring { --ry: 91px; --h: 64px; }
   #menu-list { width: 330px; }
-  #menu-list button { min-height: 44px; padding-block: 2px; }
+  #menu-list { padding-block: 2px; }
+  #menu-list button { min-height: 38px; padding-block: 0; line-height: 1.1; }
   #sheet { padding: 8px; }
   #sheet-body { padding: 12px 20px; gap: 8px; }
   #sheet h1 { font-size: 30px; }

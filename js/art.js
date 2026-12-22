@@ -214,15 +214,15 @@
     poly(c, [at(0.2, -r), at(0.31, -r * 0.62), at(0.4, 0), at(0.31, r * 0.62), at(0.2, r)], '#b02c40', 0.006); poly(c, [at(0.2, -r), at(0.31, -r * 0.62), at(0.4, 0), at(0.2, r * 0.25)], '#f0564d', 0);
   }
   // The barrel works: a small factory, with the finished barrels standing in front of it
-  const KEGS = [[0.28, 0.28], [0.08, 0.28], [0.28, 0.08], [-0.11, 0.28], [0.28, -0.11], [-0.29, 0.28], [0.28, -0.29], [0.28, 0.28, 0.2]];
+  const KEGS = [[0.29, 0.29], [0.05, 0.29], [0.29, 0.05], [-0.19, 0.29], [0.29, -0.19], [0.29, 0.29, 0.2], [0.05, 0.29, 0.2], [0.29, 0.05, 0.2]]; // the last three stand on top of others
   towers.barrel = (c, rank, color, stock = 2) => {
-    flag(c, 1.45, rank, color); block(c, 0, 0, 0.4, 0, 0.12, PALE);
+    flag(c, 1.45, rank, color); block(c, 0, 0, 0.43, 0, 0.12, PALE);
     drum(c, -0.2, -0.2, 0.07, 0.5, 1.12 + rank * 0.05, STONE); drum(c, -0.2, -0.2, 0.085, 1.04 + rank * 0.05, 1.12 + rank * 0.05, [DARK[2], DARK[1], DARK[2]]);
     block(c, -0.08, -0.08, 0.24, 0.12, 0.64, STONE); windowOn(c, 'r', -0.08, -0.08, 0.24, 0.34, 0.09, 0.2, '#ffb545'); block(c, -0.08, -0.08, 0.28, 0.64, 0.7, rank ? GOLD : PALE);
     const copper = ['#f7c08f', '#e08a52', '#a9553f']; drum(c, 0, 0, 0.17, 0.7, 0.92, copper); drum(c, 0, 0, 0.18, 0.76, 0.8, [null, '#ffd978', '#bd7d25']); drum(c, 0, 0, 0.09, 0.92, 0.99, DARK);
-    for (const [x, y, z] of KEGS.slice(0, stock).sort((a, b) => a[0] + a[1] - b[0] - b[1])) keg(c, x, y, 0.12 + (z || 0) * 1.25, 1.25);
+    for (const [x, y, z] of KEGS.slice(0, stock).sort((a, b) => a[0] + a[1] + (a[2] || 0) * 0.1 - b[0] - b[1] - (b[2] || 0) * 0.1)) keg(c, x, y, 0.12 + (z || 0) * 1.55, 1.55);
   };
-  // An explosive barrel. size 1 stands at the factory, 2 lies in wait on the path.
+  // An explosive barrel. size 1.55 stands at the factory, 2.7 lies in wait on the path.
   function keg(c, x, y, z, size) {
     const r = 0.075 * size, h = 0.2 * size, band = [null, '#ffd978', '#bd7d25'];
     drum(c, x, y, r * 0.92, z, z + h, ['#f0805f', '#dc4a38', '#96283a']); drum(c, x, y, r, z + h * 0.16, z + h * 0.3, band); drum(c, x, y, r, z + h * 0.68, z + h * 0.82, band);

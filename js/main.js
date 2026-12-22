@@ -16,7 +16,10 @@
 
   // The game is written down between waves; leaving in mid-wave comes back to the start of that wave.
   const keep = () => { const note = E.save(game); if (note) try { localStorage.setItem('td-game', JSON.stringify(note)); } catch { /* private window */ } };
-  const forget = () => { try { localStorage.removeItem('td-game'); } catch { /* private window */ } };
+  // What the player saved on purpose stays aside, so leaving without saving can go back to it.
+  const pin = () => { keep(); try { const note = localStorage.getItem('td-game'); if (note) localStorage.setItem('td-saved', note); } catch { /* private window */ } };
+  const pinned = () => { try { return localStorage.getItem('td-saved'); } catch { return null; } };
+  const forget = () => { try { localStorage.removeItem('td-game'); localStorage.removeItem('td-saved'); } catch { /* private window */ } };
   const kept = () => { try { const g = E.load(JSON.parse(localStorage.getItem('td-game'))); return g && (g.wave || g.towers.length) ? g : null; } catch { return null; } };
 
   let toastTimer;
@@ -213,6 +216,7 @@
     mute: '<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l5 6M21 9l-5 6"/>',
     how: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700"/><circle cx="12" cy="16.800" r="1.200" fill="currentColor"/>',
     again: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12a7 7 0 1 0 2.500-5.400M5 4v4h4"/>',
+    quit: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>',
     leave: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13 4H5v16h8M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/>',
   };
   function buildMenu() {
@@ -229,13 +233,14 @@
     };
     const items = [
       item('pause', T.pause, '', () => openSheet('paused')),
-      item('save', T.save, midWave, () => { keep(); closeMenu(); toast(T.saved); }),
+      item('save', T.save, midWave, () => { pin(); closeMenu(); toast(T.saved); }),
       item(S.isMuted() ? 'mute' : 'sound', T.sound(!S.isMuted()), '', () => { S.wake(); S.toggle(); buildMenu(); }),
       item('how', T.how, '', () => openSheet('how')),
       item('again', T.restart, '', () => openSheet('sure')),
-      item('leave', T.leave, midWave, leave),
+      item('leave', T.leave, midWave, () => { pin(); leave(); }),
+      item('quit', T.quit, '', () => openSheet('quit')),
     ];
-    items.at(-1).classList.add('last');
+    items.at(-2).classList.add('last');
     $('menu-list').replaceChildren(...items);
   }
   function openMenu() {
@@ -250,7 +255,8 @@
   function hideMenu() { $('menu').hidden = true; $('more').setAttribute('aria-expanded', 'false'); }
   function closeMenu() { hideMenu(); running = true; refresh(); }
   // Out to the opening screen. What was saved waits there; in mid-wave that is the moment before the wave began.
-  function leave() { keep(); game = TD.game = kept() || E.create(); R.clearEffects(); speed = 1; refresh(); openSheet('intro'); }
+  function leave() { game = TD.game = kept() || E.create(); R.clearEffects(); speed = 1; refresh(); openSheet('intro'); }
+  function quit() { const old = pinned(); try { if (old) localStorage.setItem('td-game', old); else localStorage.removeItem('td-game'); } catch { /* private window */ } leave(); }
   $('more').addEventListener('click', openMenu);
   $('menu').addEventListener('click', (e) => { if (e.target === $('menu')) closeMenu(); });
   document.addEventListener('pointerdown', S.wake);
@@ -314,6 +320,9 @@
       parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', () => openSheet('sure')));
     } else if (kind === 'how') {
       parts.push(el('h1', '', T.how), helpList(), button(T.back, 'main', closeSheet));
+    } else if (kind === 'quit') {
+      const old = pinned();
+      parts.push(el('h1', '', T.quitSure), el('p', '', old ? T.quitBack(JSON.parse(old).wave + 1) : T.quitLost), button(T.sureNo, 'main', closeSheet), button(T.quitYes, 'second', quit));
     } else if (kind === 'sure') {
       parts.push(el('h1', '', T.sure), el('p', '', T.sureNote), button(T.sureNo, 'main', closeSheet), button(T.sureYes, 'second', restart));
     } else {
