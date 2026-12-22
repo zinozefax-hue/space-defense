@@ -9,37 +9,43 @@
     maxLevel: 5,
     jumpFade: 0.4, // how much of the lightning is left after each jump
     waveBonus: (n) => 20 + n * 5,
-    hpScale: (n) => 1.09 ** (n - 1),
+    hpScale: (n) => 1.07 ** (n - 1),
   };
 
-  // Grid cells. Enemies walk from the portal (first point) to the station (last point).
+  // Grid cells. Enemies walk from the gate (first point) around the fortress and inwards to the keep (last point).
   TD.map = {
-    cols: 16,
-    rows: 10,
-    path: [[0, 1], [5, 1], [5, 3], [2, 3], [2, 8], [5, 8], [5, 6], [8, 6], [8, 1], [14, 1], [14, 3], [11, 3], [11, 6], [14, 6], [14, 8], [8, 8]],
-    rocks: [[0, 5], [0, 9], [6, 0], [15, 0], [9, 4], [15, 9], [6, 9], [15, 4]],
+    cols: 19,
+    rows: 13,
+    path: [[0, 2], [3, 2], [3, 0], [8, 0], [8, 2], [12, 2], [12, 0], [18, 0], [18, 5], [15, 5], [15, 8], [18, 8], [18, 12], [13, 12], [13, 10],
+      [9, 10], [9, 12], [4, 12], [4, 10], [0, 10], [0, 5], [3, 5], [3, 7], [6, 7], [6, 4], [10, 4], [10, 6], [12, 6], [12, 8], [8, 8], [8, 6]],
+    // Scenery, no building there.
+    decor: [[5, 2, 'house'], [10, 1, 'house'], [14, 2, 'house'], [16, 3, 'house'], [17, 6, 'house'], [16, 10, 'house'], [11, 11, 'house'], [6, 10, 'house'], [2, 8, 'house'], [13, 4, 'house'], [5, 5, 'house'],
+      [15, 2, 'pool'], [15, 3, 'pool'], [5, 9, 'pool'], [6, 9, 'pool'], [1, 7, 'pool'], [1, 8, 'pool'],
+      [6, 1, 'tree'], [7, 2, 'tree'], [1, 4, 'tree'], [14, 7, 'tree'], [17, 10, 'tree'], [6, 11, 'tree'], [2, 11, 'tree'], [8, 11, 'tree'], [14, 3, 'tree'], [2, 9, 'tree']],
+    // Missing cells, open sky: they give the fortress its ragged edge.
+    holes: [[0, 0], [1, 0], [0, 1], [10, 0], [0, 11], [0, 12], [1, 12], [2, 12], [11, 12], [12, 12]],
   };
 
   // rate = shots per second, range = cells. Every weapon hits ground and flying enemies alike.
   TD.towers = {
     laser: {
-      name: 'לייזר', about: 'יורה מהר', color: '#4fe6ff', cost: 50,
+      name: 'לייזר', about: 'יורה מהר', color: '#1797b0', cost: 50,
       damage: 9, rate: 2.5, range: 2.3,
       tracks: ['power', 'rate', 'range', 'split', 'burn'],
     },
     particle: {
-      name: 'חלקיקים', about: 'זרם שחודר את כולם', color: '#5dffa0', cost: 75,
+      name: 'חלקיקים', about: 'זרם שחודר את כולם', color: '#2a9464', cost: 75,
       damage: 9, rate: 1.6, range: 2.4, width: 0.16,
       tracks: ['power', 'rate', 'range', 'beam', 'weaken'],
     },
     missile: {
-      name: 'טילים', about: 'פיצוץ בקבוצה', color: '#ffd23f', cost: 100,
+      name: 'טילים', about: 'פיצוץ בקבוצה', color: '#cf7a12', cost: 100,
       damage: 24, rate: 0.8, range: 2.7, splash: 0.9,
       tracks: ['power', 'rate', 'range', 'blast', 'twin'],
     },
     tesla: {
-      name: 'טסלה', about: 'ברק שקופץ בין אויבים', color: '#b9a2ff', cost: 160,
-      damage: 55, rate: 0.7, range: 3, jumps: 2,
+      name: 'טסלה', about: 'ברק שקופץ בין אויבים', color: '#7a4fc9', cost: 160,
+      damage: 55, rate: 0.5, range: 2.6, jumps: 2,
       tracks: ['power', 'rate', 'range', 'chain', 'giant'],
     },
   };
@@ -64,15 +70,15 @@
   // speed = cells per second, armor = taken off every hit, harm = lives lost if it gets through.
   // air = it flies. It still follows the one path, above the ground.
   TD.enemies = {
-    grunt: { name: 'ירקרקים', hp: 42, speed: 1.05, armor: 0, reward: 6, harm: 1, size: 0.3 },
-    scout: { name: 'זריזים', hp: 28, speed: 1.9, armor: 0, reward: 5, harm: 1, size: 0.25 },
-    tank: { name: 'משוריינים', hp: 150, speed: 0.75, armor: 6, reward: 15, harm: 2, size: 0.38 },
-    blob: { name: 'מתפצלים', hp: 95, speed: 0.9, armor: 0, reward: 8, harm: 2, size: 0.36, splitInto: 'mini', splitCount: 3 },
-    mini: { name: 'קטנטנים', hp: 22, speed: 1.4, armor: 0, reward: 2, harm: 1, size: 0.18 },
-    drone: { name: 'רחפנים', hp: 30, speed: 1.6, armor: 0, reward: 5, harm: 1, size: 0.27, air: true },
-    manta: { name: 'מנטות', hp: 125, speed: 1.05, armor: 2, reward: 12, harm: 2, size: 0.42, air: true },
-    crusher: { name: 'מלך החרקים', hp: 1500, speed: 0.45, armor: 6, reward: 150, harm: 10, size: 0.62, boss: true },
-    mothership: { name: 'ספינת האם', hp: 2100, speed: 0.4, armor: 6, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
+    grunt: { name: 'לוחמים', hp: 42, speed: 1.31, armor: 0, reward: 6, harm: 1, size: 0.3 },
+    scout: { name: 'זריזים', hp: 28, speed: 2.38, armor: 0, reward: 5, harm: 1, size: 0.25 },
+    tank: { name: 'משוריינים', hp: 150, speed: 0.94, armor: 6, reward: 15, harm: 2, size: 0.38 },
+    blob: { name: 'מתפצלים', hp: 95, speed: 1.13, armor: 0, reward: 8, harm: 2, size: 0.36, splitInto: 'mini', splitCount: 3 },
+    mini: { name: 'קטנטנים', hp: 22, speed: 1.75, armor: 0, reward: 2, harm: 1, size: 0.18 },
+    drone: { name: 'רחפנים', hp: 30, speed: 2, armor: 0, reward: 5, harm: 1, size: 0.27, air: true },
+    manta: { name: 'מנטות', hp: 125, speed: 1.31, armor: 2, reward: 12, harm: 2, size: 0.42, air: true },
+    crusher: { name: 'מלך החרקים', hp: 1500, speed: 0.56, armor: 6, reward: 150, harm: 10, size: 0.62, boss: true },
+    mothership: { name: 'ספינת האם', hp: 2100, speed: 0.5, armor: 6, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
   };
 
   // [enemy, how many, seconds between them, seconds from the start of the wave]
@@ -101,16 +107,16 @@
 
   TD.text = {
     title: 'מגיני החלל',
-    intro: 'החייזרים יוצאים מהשער וצועדים על הגשר אל תחנת החלל. בונים מגדלים לצידו ועוצרים אותם.',
-    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית: 25 שדרוגים לכל אחד', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף ספינת האם'],
+    intro: 'החייזרים יוצאים מהשער ומתפתלים בסמטאות המבצר עד המגדל המרכזי. בונים מגדלים על החומות ועוצרים אותם.',
+    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית: 25 שדרוגים לכל אחד', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף ספינת האם'],
     play: 'מתחילים', carryOn: (n) => `ממשיכים מגל ${n}`, fresh: 'משחק חדש', best: 'השיא שלך',
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
     sell: 'מכירה', close: 'סגירה', full: 'מלא', upgrades: (n, of) => `${n} מתוך ${of} שדרוגים`,
     pause: 'עצירה', speed: 'מהירות', sound: 'צליל',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
-    won: 'התחנה ניצלה!', wonNote: (n) => `ספינת האם הושמדה ונשארו ${n} חיים.`,
-    lost: 'התחנה נפלה', lostNote: (n) => `החייזרים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד המשוריינים.`,
+    won: 'המבצר ניצל!', wonNote: (n) => `ספינת האם הושמדה ונשארו ${n} חיים.`,
+    lost: 'המבצר נפל', lostNote: (n) => `החייזרים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד המשוריינים.`,
     again: 'עוד משחק',
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,

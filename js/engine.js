@@ -16,7 +16,7 @@
     for (let k = 0; k <= length; k++) pathCells.add(`${ax + dx * k},${ay + dy * k}`);
     pathLength += length;
   }
-  const rockCells = new Set(map.rocks.map((c) => c.join(',')));
+  const blocked = new Set([...map.decor, ...map.holes].map(([x, y]) => `${x},${y}`));
 
   function pointAt(dist) {
     const d = Math.max(0, Math.min(pathLength, dist));
@@ -50,7 +50,7 @@
 
   function canBuild(g, x, y) {
     const key = `${x},${y}`;
-    return x >= 0 && y >= 0 && x < map.cols && y < map.rows && !pathCells.has(key) && !rockCells.has(key) && !towerAt(g, x, y);
+    return x >= 0 && y >= 0 && x < map.cols && y < map.rows && !pathCells.has(key) && !blocked.has(key) && !towerAt(g, x, y);
   }
 
   function build(g, type, x, y) {
@@ -260,16 +260,12 @@
   // Between waves the whole game fits in a small note, so closing the app loses nothing.
   function save(g) {
     if (g.status !== 'ready') return null;
-    return { v: 2, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent }) => ({ type, x, y, up: { ...up }, spent })) };
+    return { v: 3, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent }) => ({ type, x, y, up: { ...up }, spent })) };
   }
   function load(note) {
-    if (!note || note.v !== 2 || !(note.wave < TD.waves.length)) return null;
+    if (!note || note.v !== 3 || !(note.wave < TD.waves.length)) return null;
     const g = create();
-    for (const old of note.towers) {
-      // Games saved before freeze became the particle cannon and plasma became the tesla coil.
-      const { power, rate, range, cold, brittle, bounce, giant } = old.up;
-      const t = old.type === 'freeze' ? { ...old, type: 'particle', up: { power, rate, range, beam: cold, weaken: brittle } }
-        : old.type === 'plasma' ? { ...old, type: 'tesla', up: { power, rate, range, chain: bounce, giant } } : old;
+    for (const t of note.towers) {
       if (!TD.towers[t.type] || !canBuild(g, t.x, t.y)) return null;
       g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0, aim: { x: t.x + 1, y: t.y } });
     }
@@ -278,5 +274,5 @@
 
   const stars = (g) => (g.status !== 'won' ? 0 : g.lives >= 18 ? 3 : g.lives >= 10 ? 2 : 1);
 
-  TD.engine = { create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, stars, pointAt, pathLength, pathCells };
+  TD.engine = { blocked, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, stars, pointAt, pathLength, pathCells };
 })();

@@ -46,12 +46,13 @@ function play(list) {
 
 test('building costs money, and only on free ground', () => {
   const g = E.create();
-  assert.ok(E.build(g, 'laser', 3, 2));
+  assert.ok(E.build(g, 'laser', 2, 1));
   assert.equal(g.money, TD.config.startMoney - 50);
-  assert.equal(E.build(g, 'laser', 3, 2), null, 'taken');
-  assert.equal(E.build(g, 'laser', 5, 2), null, 'path');
-  assert.equal(E.build(g, 'laser', 6, 0), null, 'rock');
-  assert.equal(E.build(g, 'laser', 16, 0), null, 'outside');
+  assert.equal(E.build(g, 'laser', 2, 1), null, 'taken');
+  assert.equal(E.build(g, 'laser', 3, 1), null, 'path');
+  assert.equal(E.build(g, 'laser', 5, 2), null, 'scenery');
+  assert.equal(E.build(g, 'laser', 19, 0), null, 'outside');
+  assert.equal(E.build(g, 'laser', 0, 0), null, 'open sky');
   g.money = 10;
   assert.equal(E.build(g, 'laser', 7, 3), null, 'too expensive');
 });
@@ -60,7 +61,7 @@ test('25 upgrades for every tower, each one changes something, sell gives back 7
   for (const type of Object.keys(TD.towers)) {
     const g = E.create();
     g.money = 1e6;
-    const t = E.build(g, type, 3, 2);
+    const t = E.build(g, type, 2, 1);
     let count = 0;
     for (const track of TD.towers[type].tracks) {
       while (E.upgradeCost(t, track) !== null) {
@@ -94,7 +95,7 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
   for (const type of Object.keys(TD.towers)) for (const enemy of Object.keys(TD.enemies)) {
     const g = E.create();
     g.money = 1000;
-    E.build(g, type, 2, 0);
+    E.build(g, type, 1, 1);
     E.startWave(g);
     g.queue = [{ type: enemy, at: 0 }, { type: 'grunt', at: 999 }];
     let hurt = false;
@@ -106,7 +107,7 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
 test('the particle stream goes through everyone on its line and weakens them', () => {
   const g = E.create();
   g.money = 5000;
-  const t = E.build(g, 'particle', 6, 1);
+  const t = E.build(g, 'particle', 4, 2);
   E.upgrade(g, t, 'weaken');
   E.startWave(g);
   g.queue = [0, 0.4, 0.8].map((at) => ({ type: 'tank', at })).concat({ type: 'grunt', at: 999 });
@@ -115,17 +116,11 @@ test('the particle stream goes through everyone on its line and weakens them', (
   assert.equal(g.enemies.filter((e) => e.hp < e.maxHp && e.weak === 0.1).length, 3);
 });
 
-test('a game saved with a freeze tower opens with a particle cannon in its place', () => {
-  const up = { power: 1, rate: 0, range: 0, cold: 2, brittle: 3 };
-  const g = E.load({ v: 2, money: 5, lives: 9, wave: 4, towers: [{ type: 'freeze', x: 4, y: 4, up, spent: 300 }] });
-  assert.deepEqual([g.towers[0].type, g.towers[0].up], ['particle', { power: 1, rate: 0, range: 0, beam: 2, weaken: 3 }]);
-});
-
 test('lightning jumps from one enemy to the next, and more with upgrades', () => {
   const count = (upgrades) => {
     const g = E.create();
     g.money = 5000;
-    const t = E.build(g, 'tesla', 6, 2);
+    const t = E.build(g, 'tesla', 4, 1);
     for (let i = 0; i < upgrades; i++) E.upgrade(g, t, 'chain');
     E.startWave(g);
     g.queue = [0, 0.4, 0.8, 1.2, 1.6].map((at) => ({ type: 'tank', at })).concat({ type: 'grunt', at: 999 });
@@ -138,15 +133,15 @@ test('lightning jumps from one enemy to the next, and more with upgrades', () =>
   assert.equal(count(2), 5);
 });
 
-test('path cells and rocks never overlap', () => {
-  for (const r of TD.map.rocks) assert.ok(!E.pathCells.has(r.join(',')));
+test('scenery never sits on the path', () => {
+  for (const c of E.blocked) assert.ok(!E.pathCells.has(c), c);
 });
 
 test('armor weakens the laser, a blob splits into three', () => {
   const run = (type, enemy, seconds) => {
     const g = E.create();
     g.money = 1000;
-    E.build(g, type, 2, 0);
+    E.build(g, type, 1, 1);
     E.startWave(g);
     g.queue = [{ type: enemy, at: 0 }, { type: 'grunt', at: 999 }];
     for (let i = 0; i < seconds * 60; i++) E.step(g, 1 / 60);
@@ -161,12 +156,12 @@ test('armor weakens the laser, a blob splits into three', () => {
 
 test('a saved game comes back exactly, and a broken note is ignored', () => {
   const g = E.create();
-  const t = E.build(g, 'laser', 3, 2);
+  const t = E.build(g, 'laser', 2, 1);
   E.upgrade(g, t, 'power');
   const back = E.load(JSON.parse(JSON.stringify(E.save(g))));
   assert.deepEqual(E.save(back), E.save(g));
   assert.equal(E.load(null), null);
-  assert.equal(E.load({ ...E.save(g), towers: [{ type: 'laser', x: 0, y: 1, up: {}, spent: 50 }] }), null);
+  assert.equal(E.load({ ...E.save(g), towers: [{ type: 'laser', x: 0, y: 2, up: {}, spent: 50 }] }), null);
   E.startWave(g);
   assert.equal(E.save(g), null, 'not in mid-wave');
 });

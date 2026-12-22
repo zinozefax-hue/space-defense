@@ -122,16 +122,39 @@
 
   // ---- the map
   const cellOf = (e) => { const b = canvas.getBoundingClientRect(); return R.cellAt(e.clientX - b.left, e.clientY - b.top); };
-  // On a touch screen the tower shows under the finger, and is built where the finger lifts.
-  canvas.addEventListener('pointerdown', (e) => { ui.hover = cellOf(e); canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) ui.hover = cellOf(e); });
-  canvas.addEventListener('pointerleave', () => { if (!drag) ui.hover = null; });
+  // One finger: place the chosen tower, or slide the map. Two fingers: closer or farther.
+  const fingers = new Map();
+  let slide = null; // where a press started, and whether it became a slide or a pinch
+  const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!running || e.button) return;
+    canvas.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, spot(e));
+    if (fingers.size === 1) { slide = { at: spot(e), moved: false }; ui.hover = cellOf(e); }
+    else { slide = { at: spot(e), moved: true }; ui.hover = null; }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const old = fingers.get(e.pointerId), now = spot(e);
+    if (!old) { if (e.pointerType === 'mouse') ui.hover = cellOf(e); return; }
+    if (fingers.size === 2) {
+      const other = [...fingers].find(([id]) => id !== e.pointerId)[1], far = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
+      R.zoom(far(now) / far(old), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+      R.pan((now[0] - old[0]) / 2, (now[1] - old[1]) / 2);
+    } else if (slide.moved && !ui.picked) R.pan(now[0] - old[0], now[1] - old[1]);
+    else if (ui.picked && !slide.moved) ui.hover = cellOf(e);
+    else if (Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) > 9) { slide.moved = true; R.pan(now[0] - old[0], now[1] - old[1]); }
+    fingers.set(e.pointerId, now);
+  });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = spot(e); R.zoom(Math.exp(-e.deltaY * 0.0014), x, y); }, { passive: false });
+  canvas.addEventListener('pointerleave', () => { if (!drag) ui.hover = null; });
+  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = null; });
   canvas.addEventListener('pointerup', (e) => {
+    const mine = fingers.delete(e.pointerId);
     if (e.pointerType !== 'mouse') ui.hover = null;
-    if (!running || e.button || (drag && drag.moved)) return; // a drag from a card is finished below
+    if (!mine || !running || slide.moved || (drag && drag.moved)) return; // a drag from a card is finished above
     const { x, y } = cellOf(e);
-    const tower = E.towerAt(game, x, y);
+    const tower = E.towerAt(game, x, y) || (!ui.picked && R.towerAt(game, ...spot(e)));
     if (tower) return select(tower === ui.selected ? null : tower);
     if (!ui.picked) {
       if (ui.selected) return select(null);
