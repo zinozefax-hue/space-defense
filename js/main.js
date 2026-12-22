@@ -254,12 +254,21 @@
   }
   function hideMenu() { $('menu').hidden = true; $('more').setAttribute('aria-expanded', 'false'); }
   function closeMenu() { hideMenu(); running = true; refresh(); }
-  // Out to the opening screen. What was saved waits there; in mid-wave that is the moment before the wave began.
-  function leave() { game = TD.game = kept() || E.create(); R.clearEffects(); speed = 1; refresh(); openSheet('intro'); }
+  // Really out: the game closes itself. Where the device does not allow that, a goodbye screen says how to leave.
+  // What was saved waits for next time; in mid-wave that is the moment before the wave began.
+  function leave() {
+    game = TD.game = kept() || E.create();
+    R.clearEffects();
+    speed = 1;
+    refresh();
+    openSheet('bye');
+    window.close();
+  }
   function quit() { const old = pinned(); try { if (old) localStorage.setItem('td-game', old); else localStorage.removeItem('td-game'); } catch { /* private window */ } leave(); }
   $('more').addEventListener('click', openMenu);
   $('menu').addEventListener('click', (e) => { if (e.target === $('menu')) closeMenu(); });
   document.addEventListener('pointerdown', S.wake);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && $('sheet').dataset.kind === 'bye' && !$('sheet').hidden) openSheet('intro'); }); // came back after leaving
   document.addEventListener('visibilitychange', () => { if (document.hidden && running && game.status === 'wave') openSheet('paused'); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('menu').hidden) return closeMenu();
@@ -313,13 +322,18 @@
       parts.push(helpList());
       const old = kept();
       if (readBest()) parts.push(el('p', 'best', `${T.best}: ${T.wave} ${readBest()}`));
-      if (old) parts.push(button(T.carryOn(old.wave + 1), 'main', () => { game = TD.game = old; closeSheet(); }), button(T.fresh, 'second', restart));
+      const pair = el('div', 'pair');
+      if (old) { parts.push(button(T.carryOn(old.wave + 1), 'main', () => { game = TD.game = old; closeSheet(); })); pair.append(button(T.fresh, 'second', restart)); }
       else parts.push(button(T.play, 'main', closeSheet));
+      pair.append(button(T.exit, 'second out', leave));
+      parts.push(pair);
       if (location.protocol !== 'file:') parts.push(el('small', 'version', T.version(new Date(document.lastModified))));
     } else if (kind === 'paused') {
       parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', () => openSheet('sure')));
     } else if (kind === 'how') {
       parts.push(el('h1', '', T.how), helpList(), button(T.back, 'main', closeSheet));
+    } else if (kind === 'bye') {
+      parts.push(el('h1', '', T.bye), el('p', '', T.byeNote), button(T.byeBack, 'main', () => openSheet('intro')));
     } else if (kind === 'quit') {
       const old = pinned();
       parts.push(el('h1', '', T.quitSure), el('p', '', old ? T.quitBack(JSON.parse(old).wave + 1) : T.quitLost), button(T.sureNo, 'main', closeSheet), button(T.quitYes, 'second', quit));
@@ -336,6 +350,7 @@
       parts.push(el('h1', '', won ? T.won : T.lost), el('p', '', won ? T.wonNote(game.lives) : T.lostNote(game.wave)), button(T.again, 'main', restart));
     }
     box.replaceChildren(...parts);
+    $('sheet').dataset.kind = kind;
     $('sheet').hidden = false;
     box.querySelector('.main').focus({ preventScroll: true });
   }

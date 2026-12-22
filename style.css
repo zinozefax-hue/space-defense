@@ -85,6 +85,7 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
 #sheet button { height: 52px; font-size: 18px; font-weight: 800; }
 #sheet .main { background: var(--gold); color: #fff; }
 #sheet .best { color: var(--gold); font-weight: 700; }
+.pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .version { color: var(--dim); text-align: center; font-size: 13px; }
 .parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: #f1bccf; }
 @media (max-width: 385px) { .card b { font-size: 12px; } }
