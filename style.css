@@ -41,7 +41,6 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
 #start:disabled { background: var(--plum); color: var(--bone); cursor: default; }
 
 #cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-#tracks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .card, .track { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px 2px; border: 2px solid transparent; min-width: 0; line-height: 1.15; }
 .card canvas { width: 44px; height: 44px; }
 .card b, .track b { font-weight: 800; font-size: 14px; white-space: nowrap; }
@@ -51,14 +50,20 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
 .full { font-weight: 700; color: var(--tone); }
 .poor .price { color: var(--red); }
 .card.poor canvas { opacity: .5; }
-.track small { font-size: 12px; min-height: 14px; white-space: nowrap; }
-.pips { display: flex; gap: 3px; margin: 3px 0 1px; }
+.track small { font-size: 11.5px; min-height: 13px; white-space: nowrap; }
+.pips { display: flex; gap: 3px; margin: 2px 0 0; }
 .pips i { width: 8px; height: 6px; border-radius: 2px; background: var(--deep); }
 .pips .on { background: var(--tone); }
-.panel-head { display: flex; align-items: center; gap: 8px; padding-inline-start: 6px; }
-#panel-name { font-size: 18px; font-weight: 800; }
-#panel-count { color: var(--dim); font-size: 13px; margin-inline-end: auto; }
-.panel-head button { height: 44px; padding: 0 14px; font-weight: 700; }
+/* The upgrades, in a ring around the tower that was tapped */
+#ring { --rx: 100px; --ry: 98px; --w: 82px; --h: 66px; position: absolute; top: 0; left: 0; width: 0; height: 0; }
+#ring .track {
+  position: absolute; width: var(--w); height: var(--h); left: calc(var(--x) * var(--rx) - var(--w) / 2); top: calc(var(--y) * var(--ry) - var(--h) / 2);
+  border-color: var(--tone); border-radius: 16px; box-shadow: 0 5px 14px rgba(84, 34, 96, .32); padding: 1px 2px 2px; gap: 1px; line-height: 1.05;
+}
+#ring.opening .track { animation: pop .16s ease-out backwards; }
+#ring .poor { background: #f3e1e4; }
+#ring #sell { border-color: var(--deep); }
+@keyframes pop { from { transform: translate(calc(var(--x) * -50px), calc(var(--y) * -50px)) scale(.4); opacity: 0; } }
 
 #sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(150, 84, 130, .42); overflow: auto; }
 #sheet-body { width: min(430px, 100%); padding: 26px 24px; border-radius: 18px; background: var(--ink); display: grid; gap: 14px; }
@@ -79,8 +84,6 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
   .card canvas { width: 52px; height: 52px; grid-row: 1 / 3; }
   .card b { font-size: 17px; }
   .card small { display: block; grid-area: 2 / 2 / 3 / 4; }
-  .track b { font-size: 16px; }
-  .track small { font-size: 14px; }
 }
 /* Tablets: bigger buttons and text for fingers. */
 @media (min-width: 700px) and (min-height: 700px) {
@@ -93,8 +96,9 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
   .card canvas { width: 72px; height: 72px; }
   .card b, .track b { font-size: 18px; }
   .price, .full { font-size: 17px; }
-  .pips i { width: 13px; height: 8px; }
-  .panel-head button { height: 50px; padding: 0 20px; }
+  .track small { font-size: 14px; }
+  .pips i { width: 12px; height: 7px; }
+  #ring { --rx: 134px; --ry: 124px; --w: 110px; --h: 86px; }
 }
 /* A phone on its side: the controls move to a column beside the map. */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -106,12 +110,7 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
   #start { flex-direction: column; gap: 0; }
   #start small { font-size: 12px; overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
   #cards { grid-template-columns: 1fr 1fr; }
-  #tracks { grid-template-columns: 1fr; gap: 3px; }
-  .track { grid-template: auto auto / 1fr auto; justify-items: start; padding: 2px 8px; }
-  .panel-head { gap: 5px; }
-  #panel-count { display: none; }
-  #panel-name { margin-inline-end: auto; font-size: 16px; }
-  .panel-head button { padding: 0 9px; }
+  #ring { --ry: 91px; --h: 64px; }
   #sheet { padding: 8px; }
   #sheet-body { padding: 12px 20px; gap: 8px; }
   #sheet h1 { font-size: 30px; }
@@ -119,4 +118,4 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
   #sheet .parade, #sheet .best { display: none; }
   #sheet button { height: 46px; }
 }
-@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } #ring.opening .track { animation: none; } }

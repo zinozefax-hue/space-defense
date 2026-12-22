@@ -100,18 +100,20 @@
     for (const k of [-1, 1]) limb(m, [-0.42, k * 0.22, 1.7 + b], [-0.56, k * 0.22, 1.98 + b], 0.05, 0.05, NIGHT, 5); box(m, [-0.6, 0, 2.02 + b], [0.17, 0.46, 0.045], GOLD, { lean: -0.04 }); limb(m, [0.1, -0.16, 2.06 + b], [0.02, -0.16, 2.4 + b], 0.03, 0.02, NIGHT, 4);
     limb(m, [-0.45, 0, 1.52 + b], [-0.66, 0, 1.52 + b], 0.15, 0.19, NIGHT, 8); flame(m, [-0.66, 0, 1.52 + b], [-0.42, 0, 0], 0.14, p);
   }
-  // Armoured robot: rolls on tracks, a turret with a gun
-  function tracks(m, p) {
-    const side = [[-0.95, 0.3], [-0.75, 0.06], [0.75, 0.06], [1.02, 0.34], [0.86, 0.58], [-0.82, 0.58]], go = ((p / TAU) % 1) * 0.3;
-    for (const k of [-1, 1]) {
-      prism(m, outline(side, k * 0.46), outline(side, k * 0.9), NIGHT);
-      for (let i = 0; i < 5; i++) box(m, [-0.66 + i * 0.3 + go, k * 0.68, 0.61], [0.06, 0.22, 0.04], STEEL);
-      for (const x of [-0.6, -0.2, 0.2, 0.6]) { disc(m, [x, k * 0.91, 0.3], [0, k, 0], 0.17, STEEL, 9, 0.6); disc(m, [x, k * 0.92, 0.3], [0, k, 0], 0.07, GOLD, 6, 0.63); }
-    }
-    box(m, [0, 0, 0.6], [0.95, 0.46, 0.2], PLUM); box(m, [-0.05, 0, 0.88], [0.86, 0.8, 0.14], PLUM, { top: 0.84 }); for (const k of [-1, 1]) disc(m, [0.96, k * 0.28, 0.62], [1, 0, 0], 0.1, GOLD, 8);
-    limb(m, [-0.1, 0, 1.0], [-0.1, 0, 1.12], 0.46, 0.46, NIGHT, 10); box(m, [-0.1, 0, 1.36], [0.56, 0.52, 0.25], PLUM, { top: 0.78 });
-    screen(m, [0.42, 0.18, 1.36], 0.2, 0.11, EMBER); limb(m, [0.34, -0.22, 1.34], [0.62, -0.22, 1.36], 0.15, 0.14, STEEL, 8); limb(m, [0.6, -0.22, 1.36], [1.4, -0.22, 1.42], 0.085, 0.08, NIGHT, 7); limb(m, [1.36, -0.22, 1.42], [1.55, -0.22, 1.43], 0.13, 0.13, GOLD, 7);
-    limb(m, [-0.25, 0.1, 1.6], [-0.25, 0.1, 1.72], 0.2, 0.17, GOLD, 8); limb(m, [-0.42, -0.25, 1.58], [-0.52, -0.25, 2.0], 0.03, 0.02, NIGHT, 4); for (const y of [-0.4, 0.4]) limb(m, [-0.86, y, 0.78], [-1.08, y, 0.98], 0.1, 0.11, STEEL, 7);
+  // Heavy robot: a stomping boiler on thick legs, one glowing eye, a spinning drill and a crushing claw
+  function heavy(m, p) {
+    const s = Math.sin(p), c = Math.cos(p), b = Math.abs(c) * 0.05;
+    for (const k of [-1, 1]) { const x = s * k * 0.24, up = Math.max(0, c * k) * 0.14; limb(m, [0, k * 0.36, 0.72 + b], [x * 0.6 + 0.06, k * 0.4, 0.44 + up * 0.7], 0.17, 0.17, STEEL, 7); limb(m, [x * 0.6 + 0.06, k * 0.4, 0.48 + up * 0.7], [x, k * 0.42, 0.16 + up], 0.2, 0.29, PLUM, 7); box(m, [x + 0.08, k * 0.42, 0.1 + up], [0.38, 0.27, 0.1], NIGHT, { top: 0.8 }); }
+    limb(m, [0, 0, 0.6 + b], [0, 0, 0.84 + b], 0.42, 0.68, NIGHT, 10); limb(m, [0, 0, 0.84 + b], [0, 0, 1.3 + b], 0.72, 0.84, PLUM, 10); limb(m, [0, 0, 1.3 + b], [0, 0, 1.4 + b], 0.88, 0.88, GOLD, 10); limb(m, [0, 0, 1.4 + b], [0, 0, 1.76 + b], 0.82, 0.5, PLUM, 10); limb(m, [0, 0, 1.76 + b], [0, 0, 1.86 + b], 0.34, 0.3, GOLD, 8);
+    lens(m, [0.74, 0, 1.14 + b], 0.36, EMBER, [1, 0, 0.08]); for (const k of [-1, 1]) disc(m, [0.72, k * 0.36, 1.58 + b], [0.8, k * 0.4, 0.5], 0.07, GLOW, 7, 0.12);
+    for (const k of [-1, 1]) { limb(m, [-0.72, k * 0.3, 0.9 + b], [-0.72, k * 0.3, 1.7 + b], 0.2, 0.2, STEEL, 8); limb(m, [-0.72, k * 0.3, 1.7 + b], [-0.72, k * 0.3, 1.84 + b], 0.13, 0.13, NIGHT, 7); limb(m, [-0.72, k * 0.3, 1.2 + b], [-0.72, k * 0.3, 1.32 + b], 0.22, 0.22, GOLD, 8); egg(m, [0, k * 0.96, 1.46 + b], [0.36, 0.3, 0.32], PLUM, { n: 8, k: 5 }); limb(m, [0, k * 1.0, 1.7 + b], [0, k * 1.08, 1.96 + b], 0.1, 0, BONE, 5); }
+    // the drill
+    limb(m, [0, -1.02, 1.3 + b], [0.12, -1.06, 0.98 + b], 0.15, 0.15, STEEL, 7); limb(m, [-0.08, -1.06, 0.92 + b], [0.42, -1.06, 0.92 + b], 0.26, 0.32, PLUM, 9); limb(m, [0.4, -1.06, 0.92 + b], [0.5, -1.06, 0.92 + b], 0.37, 0.37, GOLD, 9); part(m);
+    const at = (j, i) => { const a = p + (i / 6) * TAU + j * 0.5, r = 0.33 * (1 - j / 5); return [0.5 + j * 0.2, -1.06 + Math.cos(a) * r, 0.92 + b + Math.sin(a) * r]; };
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) face(m, j === 4 ? [at(j, i), at(j, i + 1), at(5, 0)] : [at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i)], i % 2 ? STEEL : NIGHT);
+    // the claw
+    const open = 0.1 + Math.abs(s) * 0.14; limb(m, [0, 1.02, 1.3 + b], [0.14, 1.08, 0.98 + b], 0.15, 0.15, STEEL, 7); limb(m, [0, 1.08, 0.92 + b], [0.5, 1.08, 0.9 + b], 0.24, 0.3, PLUM, 9); limb(m, [0.48, 1.08, 0.9 + b], [0.58, 1.08, 0.9 + b], 0.33, 0.33, GOLD, 9);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.5, y = Math.cos(a), z = Math.sin(a), q = 0.2 + open; limb(m, [0.56, 1.08 + y * 0.2, 0.9 + b + z * 0.2], [0.82, 1.08 + y * q, 0.9 + b + z * q], 0.1, 0.09, NIGHT, 5); limb(m, [0.8, 1.08 + y * q, 0.9 + b + z * q], [1.14, 1.08 + y * open * 0.4, 0.9 + b + z * open * 0.4], 0.1, 0, STEEL, 5); }
   }
   // Little cube robot; three of them stacked make the one that falls apart
   function cube(m, p, tip = true) {
@@ -198,7 +200,7 @@
   }
   const robot = (build, scrap, tall, most = 9) => { let pieces; return { goo: scrap, top: tall * UP * S, draw: (c, p, angle) => { const m = []; build(m, p); paint(c, m, facing(angle)); }, get pieces() { return (pieces ??= takeApart(build, most)); } }; }; // scrap = the colour of the small splinters
   TD.art.creatures = {
-    grunt: robot(soldier, PINK[0], 2.6), scout: robot(racer, CORAL[0], 2.25), tank: robot(tracks, PLUM[2], 2), crusher: robot(giant, CRIM[0], 2.8, 20),
+    grunt: robot(soldier, PINK[0], 2.6), scout: robot(racer, CORAL[0], 2.25), tank: robot(heavy, PLUM[2], 2.1, 11), crusher: robot(giant, CRIM[0], 2.8, 20),
     blob: robot(stack, ROSE[0], 3.15, 14), mini: robot(cube, ROSE[0], 1.95, 6), drone: robot(copter, CRIM[2], 1.45), manta: robot(jet, ROSE[0], 1.65), mothership: robot(factory, CRIM[2], 2.4, 20),
   };
   TD.art.robotParts = { paint, tumbling, S, UP };

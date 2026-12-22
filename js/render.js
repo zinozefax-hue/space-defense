@@ -15,8 +15,17 @@
   const U = { x0: -map.rows - 0.3, x1: map.cols + 0.3, y0: -1.6, y1: (map.cols + map.rows) * K + 4.2 };
 
   const middle = [(map.cols - map.rows) / 2, ((map.cols + map.rows - 2) / 2) * K + 0.25];
+  let slack = 0, glide = null; // while a tower is open the map may slide a little past its edge, to make room around it
+  // Slides the map gently until the tower has `w` pixels free on both sides and `h` above and below. No tower: back to normal.
+  function focus(tower, w, h) {
+    const x = view.x, y = view.y; slack = tower ? 420 : 0;
+    if (tower) { const [px0, py0] = px(tower.x, tower.y), py1 = py0 - view.hw * 0.4, into = (at, half, size) => (half * 2 > size ? size / 2 : Math.max(half, Math.min(size - half, at))); view.x += into(px0, w, view.w) - px0; view.y += into(py1, h, view.h) - py1; }
+    clampCamera(); glide = { x: view.x, y: view.y }; view.x = x; view.y = y;
+  }
+  function follow(dt) { if (!glide) return; const k = Math.min(1, dt * 12); view.x += (glide.x - view.x) * k; view.y += (glide.y - view.y) * k; if (Math.hypot(glide.x - view.x, glide.y - view.y) < 0.4) { view.x = glide.x; view.y = glide.y; glide = null; } }
   function clampCamera() {
-    const keep = (at, size, lo, hi) => { const a = size - hi * view.hw, b = -lo * view.hw; return a > b ? (a + b) / 2 : Math.max(a, Math.min(b, at)); };
+    glide = null;
+    const keep = (at, size, lo, hi) => { const a = size - hi * view.hw, b = -lo * view.hw; const mid = (a + b) / 2, [low, high] = a > b ? [mid, mid] : [a, b]; return Math.max(low - slack, Math.min(high + slack, at)); };
     view.x = keep(view.x, view.w, U.x0 - 0.6, U.x1 + 0.6);
     view.y = keep(view.y, view.h, U.y0 - 0.9, (map.cols + map.rows) * K + 1);
   }
@@ -232,6 +241,7 @@
     if (view.hw !== bakedAt && performance.now() - movedAt > 160) bake();
     const c = canvas.getContext('2d'), E = TD.engine, q = view.ratio, s = q * view.hw;
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(sky, 0, 0);
+    c.setTransform(q, 0, 0, q, 0, 0); birds(c, t); // far away in the sky: always behind the fortress, never over the play
     c.setTransform(s, 0, 0, s, view.x * q, view.y * q);
     c.drawImage(fort, U.x0, U.y0, U.x1 - U.x0, U.y1 - U.y0);
     for (const d of stains) { d.age += dt; c.globalAlpha = Math.max(0, 0.3 * (1 - d.age / d.life)); oval(c, d.u, d.v, d.r, d.r * K, d.color); } c.globalAlpha = 1; stains = stains.filter((d) => d.age < d.life);
@@ -264,7 +274,6 @@
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 0.6, 9, 0); c.globalAlpha = 1; }
 
     c.setTransform(q, 0, 0, q, 0, 0);
-    birds(c, t);
     c.font = `800 ${Math.max(13, view.hw * 0.46)}px Heebo, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
     for (const [text, u, v, alpha] of texts) { const x = view.x + u * view.hw, y = view.y + v * view.hw; c.globalAlpha = alpha; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(text, x, y); c.fillStyle = GOLD[0]; c.fillText(text, x, y); }
     c.globalAlpha = 1;
@@ -278,5 +287,5 @@
     else { const r = size / 2.95; c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * 0.92); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, resize, pan, zoom, cellAt, towerAt, px, draw, addEffect, clearEffects, icon };
+  TD.render = { view, focus, follow, resize, pan, zoom, cellAt, towerAt, px, draw, addEffect, clearEffects, icon };
 })();

@@ -28,3 +28,4 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - Hebrew, right to left. Must stay readable and tappable on a phone, upright and on its side.
 - A destroyed robot falls apart into its own parts (`takeApart` in `creatures.js`, falling and bouncing in `render.js`); a hurt one drops a part now and then.
 - The missile tower is a rack of missiles lying down: three at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.
+- Upgrades open in a ring around the tower on the map (`#ring`), never in a menu below; the map slides to make room. Birds fly only behind the fortress. No vehicles: the heavy enemy is a walking robot with a drill and a claw.

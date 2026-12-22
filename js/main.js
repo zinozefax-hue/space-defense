@@ -38,6 +38,7 @@
 
   function pick(type) {
     if (game.money < TD.towers[type].cost && ui.picked !== type) return toast(T.noMoney);
+    if (ui.selected) select(null);
     ui.picked = ui.picked === type ? null : type;
     refresh();
   }
@@ -46,7 +47,8 @@
     ui.selected = tower;
     ui.picked = null;
     ui.hover = null;
-    if (tower) buildPanel();
+    if (tower) { $('ring').classList.add('opening'); buildRing(); }
+    if (tower) { const at = getComputedStyle($('ring')), n = (v) => parseFloat(at.getPropertyValue(v)); R.focus(tower, n('--rx') * 0.87 + n('--w') / 2 + 8, n('--ry') + n('--h') / 2 + 8); } else R.focus(null);
     refresh();
   }
 
@@ -61,23 +63,33 @@
     return next === level ? value(level) : `${value(level)} ← ${value(next)}`;
   }
 
-  function buildPanel() {
-    const t = ui.selected;
-    const kind = TD.towers[t.type];
-    $('panel-name').textContent = kind.name;
-    $('panel-count').textContent = T.upgrades(E.upgradesOf(t), kind.tracks.length * TD.config.maxLevel);
-    $('sell').textContent = `${T.sell} ${E.sellValue(t)}`;
-    $('tracks').replaceChildren(...kind.tracks.map((track) => {
+  // The upgrades stand in a ring around the tower itself: five of them, and selling at the bottom.
+  function buildRing() {
+    const t = ui.selected, kind = TD.towers[t.type], ring = $('ring');
+    ring.hidden = false; // so its size can be measured
+    ring.setAttribute('aria-label', `${kind.name}, ${T.upgrades(E.upgradesOf(t), kind.tracks.length * TD.config.maxLevel)}`);
+    const items = kind.tracks.map((track) => {
       const level = t.up[track];
       const cost = E.upgradeCost(t, track);
       const b = el('button', 'track');
       b.dataset.track = track;
-      b.style.setProperty('--tone', kind.color);
       const pips = el('span', 'pips');
       for (let i = 0; i < TD.config.maxLevel; i++) pips.append(el('i', i < level ? 'on' : ''));
       b.append(el('b', '', TD.tracks[track].name), el('small', '', trackValue(t.type, track, level)), pips, el('span', cost === null ? 'full' : 'price', cost ?? T.full));
       return b;
-    }));
+    });
+    const sell = el('button', 'track');
+    sell.id = 'sell';
+    sell.append(el('b', '', T.sell), el('span', 'price', E.sellValue(t)));
+    items.splice(3, 0, sell);
+    items.forEach((b, i) => { const a = (i / 6) * Math.PI * 2; b.style.setProperty('--x', Math.sin(a).toFixed(3)); b.style.setProperty('--y', (-Math.cos(a)).toFixed(3)); });
+    ring.style.setProperty('--tone', kind.color);
+    ring.replaceChildren(...items);
+  }
+  function placeRing() {
+    if (!ui.selected) return;
+    const [x, y] = R.px(ui.selected.x, ui.selected.y);
+    $('ring').style.transform = `translate(${x.toFixed(1)}px, ${(y - R.view.hw * 0.4).toFixed(1)}px)`;
   }
 
   // A tower can be tapped and then placed, or dragged straight from its card onto the map.
@@ -93,6 +105,7 @@
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 14) return;
       if (game.money < TD.towers[drag.type].cost) { drag = null; return toast(T.noMoney); }
       drag.moved = true;
+      if (ui.selected) select(null);
       ui.picked = drag.type;
       refresh();
     }
@@ -107,17 +120,16 @@
     refresh();
   });
   addEventListener('pointercancel', () => { if (drag) { drag = null; ui.picked = ui.hover = null; refresh(); } });
-  $('tracks').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-track]');
-    if (!b || !ui.selected) return;
-    const cost = E.upgradeCost(ui.selected, b.dataset.track);
-    if (cost === null) return;
-    if (!E.upgrade(game, ui.selected, b.dataset.track)) return toast(T.noMoney);
-    buildPanel();
+  $('ring').addEventListener('click', (e) => {
+    const b = e.target.closest('button'), t = ui.selected;
+    if (!b || !t) return;
+    if (b.id === 'sell') { E.sell(game, t); return select(null); }
+    if (E.upgradeCost(t, b.dataset.track) === null) return;
+    if (!E.upgrade(game, t, b.dataset.track)) return toast(T.noMoney);
+    $('ring').classList.remove('opening');
+    buildRing();
     refresh();
   });
-  $('sell').addEventListener('click', () => { if (ui.selected) { E.sell(game, ui.selected); select(null); } });
-  $('close').addEventListener('click', () => select(null));
   $('start').addEventListener('click', () => { E.startWave(game); refresh(); });
 
   // ---- the map
@@ -189,14 +201,14 @@
     set('speed', `×${speed}`);
     $('sound').classList.toggle('off', S.isMuted());
     $('sound').setAttribute('aria-pressed', String(!S.isMuted()));
-    $('build').hidden = !!ui.selected;
-    $('panel').hidden = !ui.selected;
+    $('ring').hidden = !ui.selected;
     for (const b of $('cards').children) {
       b.classList.toggle('poor', game.money < TD.towers[b.dataset.tower].cost);
       b.classList.toggle('on', ui.picked === b.dataset.tower);
       b.setAttribute('aria-pressed', String(ui.picked === b.dataset.tower));
     }
-    if (ui.selected) for (const b of $('tracks').children) {
+    if (ui.selected) for (const b of $('ring').children) {
+      if (!b.dataset.track) continue;
       const cost = E.upgradeCost(ui.selected, b.dataset.track);
       b.classList.toggle('poor', cost !== null && game.money < cost);
     }
@@ -268,12 +280,15 @@
       events.forEach(handle);
       refresh();
     }
+    R.follow(dt);
+    placeRing();
     R.draw(canvas, game, ui, now / 1000, running ? dt : 0);
     requestAnimationFrame(frame);
   }
 
   function layout() {
     R.resize(canvas);
+    if (ui.selected) select(ui.selected);
     for (const b of $('cards').children) R.icon(b.querySelector('canvas'), 'tower', b.dataset.tower);
   }
   new ResizeObserver(layout).observe(canvas.parentElement);

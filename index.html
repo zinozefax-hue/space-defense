@@ -25,15 +25,11 @@
       <button id="pause" aria-label="עצירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
     </div>
   </header>
-  <main><canvas id="field"></canvas><div id="toast" role="status"></div></main>
+  <main><canvas id="field"></canvas><div id="ring" role="group" hidden></div><div id="toast" role="status"></div></main>
   <footer>
     <section id="build">
       <button id="start"><b id="start-title"></b><small id="start-note"></small></button>
       <div id="cards"></div>
-    </section>
-    <section id="panel" hidden>
-      <div class="panel-head"><b id="panel-name"></b><small id="panel-count"></small><button id="sell"></button><button id="close">סגירה</button></div>
-      <div id="tracks"></div>
     </section>
   </footer>
   <div id="sheet" role="dialog" aria-modal="true"><div id="sheet-body"></div></div>
