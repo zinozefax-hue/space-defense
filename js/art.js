@@ -172,7 +172,7 @@
   // ---------------------------------------------------------------- towers. rank 0..3 grows with upgrades.
   // The missile tower is a rack: three missiles lie on it when it is built, and every upgrade adds one.
   const PILE = 0.4, ROW = 5, layersOf = (n) => Math.ceil((3 + n) / ROW);
-  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: () => 0.66, missile: (n) => PILE + layersOf(n) * 0.13 + 0.06, tesla: (r) => 1.36 + r * 0.1, barrel: () => 0.95 }; // where shots leave, in height
+  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: (r) => 1.02 + r * 0.05, missile: (n) => PILE + layersOf(n) * 0.13 + 0.06, tesla: (r) => 1.36 + r * 0.1, barrel: () => 0.95 }; // where shots leave, in height
   function flag(c, z, rank, col) {
     if (rank < 2) return; line(c, [P(0.3, -0.3, 0.1), P(0.3, -0.3, z)], 0.028, INK);
     const [x, y] = P(0.3, -0.3, z); poly(c, [[x, y], [x + 0.34, y + 0.09], [x, y + 0.19]], rank === 3 ? GOLD[1] : col, 0);
@@ -189,7 +189,10 @@
     particle(c, rank, color) {
       flag(c, 1.25, rank, color); block(c, 0, 0, 0.36, 0, 0.12, PALE); drum(c, 0, 0, 0.27, 0.12, 0.46, STONE);
       if (rank) drum(c, 0, 0, 0.28, 0.3, 0.36, GOLD); drum(c, 0, 0, 0.31, 0.46, 0.54, PALE);
-      const [x, y] = P(0, 0, 0.56), r = 0.31; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI); c.fillStyle = '#4fbd8a'; c.fill(); c.save(); c.clip(); c.fillStyle = '#2a8a62'; c.fillRect(x + r * 0.12, y - r, r, r * 2); c.restore(); oval(c, x - 0.11, y - 0.17, 0.07, 0.05, '#a8ecc6', -0.5);
+      const [x, y] = P(0, 0, 0.56), r = 0.31, z = 1.02 + rank * 0.05; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI); c.fillStyle = '#4fbd8a'; c.fill(); c.save(); c.clip(); c.fillStyle = '#2a8a62'; c.fillRect(x + r * 0.12, y - r, r, r * 2); c.restore(); oval(c, x - 0.11, y - 0.17, 0.07, 0.05, '#a8ecc6', -0.5);
+      // four prongs hold the ball of electricity that throws the net
+      const prong = (a, b) => { line(c, [P(a * 0.13, b * 0.13, 0.74), P(a * 0.27, b * 0.27, z - 0.12), P(a * 0.19, b * 0.19, z + 0.12)], 0.055, DARK[1]); const [p, q] = P(a * 0.19, b * 0.19, z + 0.12); oval(c, p, q, 0.045, 0.045, rank === 3 ? GOLD[1] : PALE[1]); };
+      const [u, v] = P(0, 0, z), b = 0.15 + rank * 0.012; prong(-1, 0); prong(0, -1); oval(c, u, v, b, b, '#1f9c68'); oval(c, u - 0.02, v - 0.02, b * 0.8, b * 0.8, '#4fe0a0'); oval(c, u - 0.05, v - 0.05, b * 0.38, b * 0.34, '#effff6'); prong(0, 1); prong(1, 0);
     },
     missile(c, n, color, out = 0) {
       const rank = n >= 25 ? 3 : n >= 13 ? 2 : n >= 5 ? 1 : 0, layers = layersOf(n), high = PILE + layers * 0.13 + 0.05, count = Math.max(0, 3 + n - out), trim = rank === 3 ? GOLD : DARK;
@@ -238,11 +241,5 @@
     const s = 0.15 + rank * 0.02, m = z + 0.26, [x] = P(0, 0), up = P(0, 0, m + s * 2.1)[1], mid = P(0, 0, m)[1], low = P(0, 0, m - s * 1.5)[1];
     poly(c, [[x, up], [x - s, mid], [x, mid + s * 0.4], [x, up]], '#8beaf2', 0); poly(c, [[x, up], [x + s, mid], [x, mid + s * 0.4]], '#35b6cc', 0); poly(c, [[x, low], [x - s, mid], [x, mid + s * 0.4]], '#43c4d6', 0); poly(c, [[x, low], [x + s, mid], [x, mid + s * 0.4]], '#1a86a0', 0);
   }
-  // The particle cannon's barrel, turned to a direction on the ground.
-  function barrel(c, angle, rank) {
-    const L = 0.46 + rank * 0.03, dx = Math.cos(angle), dy = Math.sin(angle), a = P(dx * 0.12, dy * 0.12, 0.66), b = P(dx * L, dy * L, 0.66), e = P(dx * (L + 0.05), dy * (L + 0.05), 0.66);
-    line(c, [a, b], 0.2 + rank * 0.015, DARK[2]); line(c, [[a[0], a[1] - 0.025], [b[0], b[1] - 0.025]], 0.12, DARK[0]); oval(c, e[0], e[1], 0.115, 0.115, rank === 3 ? GOLD[1] : PALE[1]); oval(c, e[0], e[1], 0.075, 0.075, '#4fe0a0');
-  }
-
-  TD.art = { TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, barrel, keg, gear, castShadow };
+  TD.art = { TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
 })();

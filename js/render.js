@@ -89,26 +89,23 @@
   const grown = (w) => { const n = TD.engine.upgradesOf(w); return w.type === 'missile' ? n : rankOf(n); };
   const volley = (n) => 1 + Math.floor(n / 6); // rockets in the air for one shot
   const seen = new WeakMap(), wheels = new WeakMap();
-  const aims = new WeakMap(), headings = new WeakMap(), kicks = new Map();
+  const headings = new WeakMap(), kicks = new Map();
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   const TOWER = [-0.85, -2.6, 0.95, 0.7];
 
-  function drawTower(c, type, x, y, rank, angle, kick, t, w, stock = 2) {
+  function drawTower(c, type, x, y, rank, kick, t, w, stock = 2) {
     const [u, v] = P(x, y, WALL), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
     const out = type === 'barrel' ? stock : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
-    if (type === 'particle') {
-      const away = Math.cos(angle) + Math.sin(angle) < 0, back = Math.max(0, 1 - kick / 0.16) * 0.08; // pointing away: the barrel goes behind the dome
-      if (!away) paint(); c.save(); const [bx, by] = P(-Math.cos(angle) * back, -Math.sin(angle) * back); c.translate(bx, by); A.barrel(c, angle, rank); c.restore(); if (away) paint();
-    } else paint();
+    paint();
     if (type === 'barrel') {
       const busy = w && w.wait !== seen.get(w); if (w) seen.set(w, w.wait); // the wheel turns and the chimney smokes only while it works
       if (busy) wheels.set(w, (wheels.get(w) || 0) + 0.045); A.gear(c, (w && wheels.get(w)) || 0);
       if (busy) for (let i = 0; i < 3; i++) { const k = (t * 0.55 + i / 3) % 1, [a, b] = P(-0.2, -0.2, 1.2 + rank * 0.05); c.globalAlpha = 0.75 * (1 - k); oval(c, a + k * 0.16, b - k * 0.55, 0.06 + k * 0.1, 0.06 + k * 0.1, '#fff4f0'); c.globalAlpha = 1; }
     }
     const top = -A.HEAD[type](rank) * Z;
-    if (type === 'tesla' && kick > 0.25) { if (Math.sin(t * 9 + x * 3 + y) > 0.2) { const a = Math.floor(t * 11 + x) * 2.4; bolt(c, 0, top, Math.cos(a) * 0.42, top + Math.sin(a) * 0.3, 0.025, 0.9); } }
-    else if (type !== 'particle' && type !== 'barrel' && kick < 0.12) { const r = 0.34 * (1 - kick / 0.12); poly(c, [[-r, top], [-r * 0.25, top - r * 0.25], [0, top - r], [r * 0.25, top - r * 0.25], [r, top], [r * 0.25, top + r * 0.25], [0, top + r], [-r * 0.25, top + r * 0.25]], '#fffaf0', 0); }
+    if ((type === 'tesla' || type === 'particle') && kick > 0.25) { if (Math.sin(t * 9 + x * 3 + y) > 0.2) { const a = Math.floor(t * 11 + x) * 2.4; bolt(c, 0, top, Math.cos(a) * 0.42, top + Math.sin(a) * 0.3, 0.025, 0.9, type === 'particle' ? GREEN : VIOLET); } }
+    else if (type !== 'barrel' && kick < 0.12) { const r = 0.34 * (1 - kick / 0.12); poly(c, [[-r, top], [-r * 0.25, top - r * 0.25], [0, top - r], [r * 0.25, top - r * 0.25], [r, top], [r * 0.25, top + r * 0.25], [0, top + r], [-r * 0.25, top + r * 0.25]], '#fffaf0', 0); }
     c.restore();
   }
 
@@ -130,15 +127,38 @@
     }
   }
 
-  function bolt(c, ax, ay, bx, by, width, alpha) {
+  const VIOLET = '#7a4fc9', GREEN = '#1fb27a';
+  // The electric net: a crackling web that shoots out of the tower, hangs over its whole range and grips everyone in it.
+  // With many nets in the air at once each one is drawn lighter, to stay smooth on a tablet.
+  function net(c, e, k, crowd) {
+    const SPOKES = crowd > 3 ? 9 : 12, rings = crowd > 3 ? [0.5, 1] : [0.3, 0.55, 0.8, 1];
+    const head = WALL + A.HEAD.particle(0), out = 1 - (1 - Math.min(1, k / 0.3)) ** 2, fade = k < 0.45 ? 1 : (1 - k) / 0.55, jag = (n) => (Math.random() - 0.5) * n;
+    const knot = (i, q) => { const a = (i / SPOKES) * TAU + 0.13, r = e.range * q * out; return P(e.from.x + Math.cos(a) * r, e.from.y + Math.sin(a) * r, head + (WALL + 0.12 - head) * Math.sqrt(q)); };
+    const thread = (a, b) => { c.lineTo((a[0] + b[0]) / 2 + jag(0.16), (a[1] + b[1]) / 2 + jag(0.16)); c.lineTo(...b); };
+    const glow = (wide, thin) => { if (crowd <= 6) { c.globalAlpha = 0.5 * fade; c.strokeStyle = GREEN; c.lineWidth = wide; c.stroke(); } c.globalAlpha = 0.95 * fade; c.strokeStyle = crowd <= 6 ? '#effff6' : '#8ff0c4'; c.lineWidth = thin; c.stroke(); };
+    const rows = rings.map((q) => Array.from({ length: SPOKES }, (_, i) => knot(i, q))), top = P(e.from.x, e.from.y, head);
+    c.lineJoin = 'bevel'; c.beginPath();
+    for (let i = 0; i < SPOKES; i++) { c.moveTo(...top); rows.reduce((from, row) => { thread(from, row[i]); return row[i]; }, top); }
+    for (const row of rows) { c.moveTo(...row[0]); for (let i = 0; i < SPOKES; i++) thread(row[i], row[(i + 1) % SPOKES]); }
+    glow(0.1, 0.032);
+    if (k < 0.12) return;
+    c.beginPath(); // a live wire to each one caught, and a crackle around it
+    for (const p of e.caught.slice(0, crowd > 3 ? 6 : 14)) {
+      const [u, v] = bodyAt(p); c.moveTo(...top); for (let i = 1; i < 5; i++) c.lineTo(top[0] + ((u - top[0]) * i) / 5 + jag(0.3), top[1] + ((v - top[1]) * i) / 5 + jag(0.3)); c.lineTo(u, v);
+      for (let i = 0, a = Math.random() * TAU; i <= 6; i++) { const b = a + (i / 6) * TAU, r = 0.34 + jag(0.14); c[i ? 'lineTo' : 'moveTo'](u + Math.cos(b) * r, v + Math.sin(b) * r * 0.8); }
+    }
+    glow(0.11, 0.045);
+  }
+
+  function bolt(c, ax, ay, bx, by, width, alpha, col = VIOLET) {
     const d = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(3, Math.round(d / 0.28)), pts = [[ax, ay]];
     for (let i = 1; i < n; i++) { const k = i / n, off = (Math.random() - 0.5) * Math.min(0.42, d * 0.4); pts.push([ax + (bx - ax) * k - ((by - ay) / d) * off, ay + (by - ay) * k + ((bx - ax) / d) * off]); }
-    pts.push([bx, by]); c.globalAlpha = alpha; line(c, pts, width * 4, '#7a4fc9'); line(c, pts, width * 1.7, '#fdf6ff'); c.globalAlpha = 1;
+    pts.push([bx, by]); c.globalAlpha = alpha; line(c, pts, width * 4, col); line(c, pts, width * 1.7, '#fdf6ff'); c.globalAlpha = 1;
   }
 
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
-  const LIFE = { laser: 0.11, particle: 0.34, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
+  const LIFE = { laser: 0.11, particle: 0.5, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
   function clearEffects() { effects = []; bits = []; stains = []; wreck = []; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
@@ -195,14 +215,13 @@
     if (stains.length > 30) stains.shift();
   }
   function drawEffects(c, dt) {
-    const texts = [];
+    const texts = [], nets = effects.filter((e) => e.type === 'particle').length;
     for (const e of effects) {
       const k = e.age / e.life, { u, v } = e;
       if (e.type === 'laser') { const [ax, ay] = P(e.from.x, e.from.y, WALL + A.HEAD.laser(0)); c.globalAlpha = 1 - k * 0.6; line(c, [[ax, ay], [u, v]], 0.15 * (1 - k * 0.5), '#1fb2cc'); line(c, [[ax, ay], [u, v]], 0.06, '#f2feff'); oval(c, u, v, 0.17 * (1 - k), 0.17 * (1 - k), '#f2feff'); }
       else if (e.type === 'tesla') { let [ax, ay] = P(e.from.x, e.from.y, WALL + A.HEAD.tesla(0)); e.path.forEach((p, i) => { const [bx, by] = bodyAt(p); bolt(c, ax, ay, bx, by, 0.05 - Math.min(i, 5) * 0.004, 1 - k * 0.7); oval(c, bx, by, 0.2 * (1 - k), 0.2 * (1 - k), '#fdf6ff'); ax = bx; ay = by; }); }
       else if (e.type === 'particle') {
-        const [ax, ay] = P(e.from.x, e.from.y, WALL + 0.66), dx = u - ax, dy = v - ay, d = Math.hypot(dx, dy) || 1, wide = e.width + 0.06;
-        for (let i = 0; i < 24; i++) { const at = 0.5 / d + k * 1.15 - (i / 24) * 0.55 + ((i * 7) % 5) * 0.02; if (at < 0.5 / d || at > 1) continue; const off = Math.sin(i * 2.4 + k * 9) * wide * (0.35 + at * 0.65), x = ax + dx * at - (dy / d) * off, y = ay + dy * at + (dx / d) * off, q = 0.05 + (i % 3) * 0.022; poly(c, [[x, y - q], [x + q, y], [x, y + q], [x - q, y]], ['#1f9c68', '#5fdca2', '#effff6'][i % 3], 0); }
+        net(c, e, k, nets);
       } else if (e.type === 'boom') {
         const r = e.size * 1.15 * (0.35 + 0.65 * Math.sqrt(k)); c.globalAlpha = Math.min(1, 1.6 * (1 - k)); oval(c, u, v, r, r * 0.66, '#f2643d'); oval(c, u, v, r * 0.72 * (1 - k * 0.4), r * 0.48 * (1 - k * 0.4), '#ffb545'); oval(c, u, v, r * 0.42 * (1 - k), r * 0.3 * (1 - k), '#fff7ea'); ring(c, u, v + 0.3, r * 1.25, '#fff1e6', 0.07 * (1 - k));
       } else if (e.type === 'kill') texts.push([`+${e.reward}`, u, v - 0.3 - k * 0.7, Math.min(1, 2 * (1 - k))]);
@@ -283,8 +302,7 @@
     map.decor.forEach(([x, y, kind], i) => { if (A.scenery[kind]) list.push([x + y, () => { c.save(); c.translate(...P(x, y, WALL)); stamp(c, `${kind}${i}`, [-0.7, -1.8, 0.8, 0.6], (k) => A.scenery[kind](k, i)); c.restore(); }]); });
     for (const w of g.towers) list.push([w.x + w.y, () => {
       const key = `${w.x},${w.y}`, kick = (kicks.get(key) ?? 9) + dt; kicks.set(key, kick);
-      const goal = Math.atan2(w.aim.y - w.y, w.aim.x - w.x), angle = turnTo(aims.get(w) ?? goal, goal, Math.min(1, dt * 16)); aims.set(w, angle);
-      drawTower(c, w.type, w.x, w.y, grown(w), angle, kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
+      drawTower(c, w.type, w.x, w.y, grown(w), kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
     }]);
     for (const b of g.barrels) list.push([b.x + b.y - 0.1, () => {
       const [u, v] = P(b.x, b.y); oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
@@ -295,7 +313,7 @@
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
     for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
-    if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 0.6, 9, 0); c.globalAlpha = 1; }
+    if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }
 
     if (held) drawHeld(c, held, t);
 
@@ -309,7 +327,7 @@
   function icon(canvas, kind, type) {
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
-    if (kind === 'tower') { const s = size / 2.35; c.translate(size / 2, size * 0.8); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'particle') A.barrel(c, 0.2, 0); if (type === 'barrel') A.gear(c, 0.1); }
+    if (kind === 'tower') { const s = size / 2.35; c.translate(size / 2, size * 0.8); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 

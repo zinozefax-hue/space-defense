@@ -110,16 +110,25 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
   }
 });
 
-test('the particle stream goes through everyone on its line and weakens them', () => {
-  const g = E.create();
-  g.money = 5000;
-  const t = E.build(g, 'particle', 4, 2);
-  E.upgrade(g, t, 'weaken');
-  E.startWave(g);
-  g.queue = [0, 0.4, 0.8].map((at) => ({ type: 'tank', at })).concat({ type: 'grunt', at: 999 });
-  for (let i = 0; i < 60 * 6 && !g.enemies.some((e) => e.hp < e.maxHp); i++) E.step(g, 1 / 60);
-  for (let i = 0; i < 60; i++) E.step(g, 1 / 60);
-  assert.equal(g.enemies.filter((e) => e.hp < e.maxHp && e.weak === 0.1).length, 3);
+test('the electric net strikes everyone in range at once, all around the tower, and nobody outside it', () => {
+  const run = (charge) => {
+    const g = E.create();
+    g.money = 5000;
+    const t = E.build(g, 'particle', 4, 1); // the path passes on three sides of it
+    E.upgrade(g, t, 'weaken');
+    for (let i = 0; i < charge; i++) E.upgrade(g, t, 'beam');
+    E.startWave(g);
+    g.queue = Array.from({ length: 14 }, (_, i) => ({ type: i % 2 ? 'grunt' : 'drone', at: i * 0.5 })).concat({ type: 'grunt', at: 999 });
+    for (let i = 0; i < 60 * 8; i++) { t.wait = 9; E.step(g, 1 / 60); }
+    t.wait = 0;
+    E.step(g, 1 / 60);
+    const range = E.stats('particle', t.up).range, inside = g.enemies.filter((e) => Math.hypot(e.x - t.x, e.y - t.y) <= range);
+    assert.ok(inside.length >= 4 && inside.length < g.enemies.length);
+    assert.ok(inside.some((e) => e.x > t.x) && inside.some((e) => e.x < t.x), 'on both sides');
+    for (const e of g.enemies) assert.equal(e.hp < e.maxHp && e.weak === 0.1, inside.includes(e));
+    return inside[0].maxHp - inside[0].hp;
+  };
+  assert.ok(run(3) > run(0), 'a charged net is stronger when it is full');
 });
 
 test('lightning jumps from one enemy to the next, and more with upgrades', () => {

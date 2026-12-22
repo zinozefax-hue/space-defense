@@ -7,6 +7,7 @@
     startLives: 20,
     sellShare: 0.7,
     maxLevel: 5,
+    netCrowd: 10, // robots in one electric net that still add to its strength
     jumpFade: 0.4, // how much of the lightning is left after each jump
     waveBonus: (n) => 20 + n * 5,
     hpScale: (n) => 1.07 ** (n - 1),
@@ -34,8 +35,8 @@
       tracks: ['power', 'rate', 'range', 'split', 'burn'],
     },
     particle: {
-      name: 'חלקיקים', about: 'זרם שחודר את כולם', color: '#2a9464', cost: 75,
-      damage: 9, rate: 1.6, range: 2.4, width: 0.16,
+      name: 'חלקיקים', about: 'רשת חשמל על כולם', color: '#2a9464', cost: 75,
+      damage: 9, rate: 1.1, range: 2.4,
       tracks: ['power', 'rate', 'range', 'beam', 'weaken'],
     },
     missile: {
@@ -65,7 +66,7 @@
     range: { name: 'טווח', price: 0.4, at: [1, 1.07, 1.14, 1.21, 1.29, 1.38] },
     split: { name: 'פיצול', price: 0.9, at: [0, 1, 2, 3, 4, 5], show: (v) => `עוד ${v} קרניים` },
     burn: { name: 'צריבה', price: 0.6, at: [0, 4, 8, 14, 22, 32], show: (v) => `${v} לשנייה` },
-    beam: { name: 'רוחב זרם', price: 0.6, at: [0, 0.08, 0.17, 0.27, 0.38, 0.5], show: (v) => `רוחב ${(0.16 + v).toFixed(2)}` },
+    beam: { name: 'מטען', price: 0.6, at: [0, 0.02, 0.04, 0.06, 0.09, 0.12], show: (v) => `+${Math.round(v * 100)}% לכל נתפס` }, // the more robots in the net, the stronger it is
     weaken: { name: 'החלשה', price: 0.8, at: [0, 0.1, 0.2, 0.3, 0.4, 0.5], show: (v) => `נזק +${Math.round(v * 100)}%` },
     blast: { name: 'רדיוס', price: 0.5, at: [0, 0.12, 0.24, 0.38, 0.52, 0.7], show: (v) => `פיצוץ ${(0.9 + v).toFixed(1)}` },
     twin: { name: 'טיל תאום', price: 0.7, at: [0, 0.2, 0.4, 0.6, 0.8, 1], show: (v) => `בעוצמה ${Math.round(v * 100)}%` },
@@ -128,7 +129,7 @@
     sure: 'להתחיל מחדש?', sureNote: 'המשחק הנוכחי יימחק: המגדלים, השדרוגים והמטבעות.', sureYes: 'כן, מתחילים מחדש', sureNo: 'לא, ממשיכים לשחק',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
     won: 'המבצר ניצל!', wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`,
-    lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד הכבדים.`,
+    lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב רשת חלקיקים עם טילים, וטסלה נגד הכבדים.`,
     again: 'עוד משחק', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',

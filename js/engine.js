@@ -39,7 +39,7 @@
     const at = (track) => (t.tracks.includes(track) ? TD.tracks[track].at[up[track] || 0] : 0);
     return {
       damage: t.damage * at('power'), rate: (t.rate || 0) * at('rate'), range: (t.range || 0) * at('range'),
-      width: (t.width || 0) + at('beam'), splash: (t.splash || 0) + at('blast'),
+      charge: at('beam'), splash: (t.splash || 0) + at('blast'),
       split: at('split'), burn: at('burn'), weaken: at('weaken'), twin: at('twin'), jumps: (t.jumps || 0) + at('chain'), giant: at('giant'),
       every: t.every ? t.every / at('make') : 0, store: (t.store || 0) + at('store'), fire: at('fire'),
     };
@@ -58,7 +58,7 @@
     const cost = TD.towers[type].cost;
     if (isOver(g) || !canBuild(g, x, y) || g.money < cost) return null;
     g.money -= cost;
-    const tower = { id: g.nextId++, type, x, y, up: Object.fromEntries(TD.towers[type].tracks.map((k) => [k, 0])), wait: 0, spent: cost, aim: { x: x + 1, y } };
+    const tower = { id: g.nextId++, type, x, y, up: Object.fromEntries(TD.towers[type].tracks.map((k) => [k, 0])), wait: 0, spent: cost };
     if (type === 'barrel') Object.assign(tower, { stock: 1, wait: TD.towers.barrel.every }); // the first one comes with the tower
     g.towers.push(tower);
     g.events.push({ type: 'build', x, y });
@@ -137,19 +137,14 @@
       // Tesla picks the toughest enemy, the others pick whoever is closest to the station.
       const better = t.type === 'tesla' ? (a, b) => b.hp - a.hp || b.dist - a.dist : (a, b) => b.dist - a.dist;
       const target = inRange.sort(better)[0];
-      t.aim = { x: target.x, y: target.y };
       if (t.type === 'particle') {
-        // The stream flies straight through everyone standing on its line.
-        const d = Math.hypot(target.x - t.x, target.y - t.y) || 1;
-        const dx = (target.x - t.x) / d, dy = (target.y - t.y) / d;
-        for (const e of [...g.enemies]) {
-          const along = (e.x - t.x) * dx + (e.y - t.y) * dy;
-          const aside = Math.abs((e.x - t.x) * dy - (e.y - t.y) * dx);
-          if (along < 0 || along > s.range + 0.2 || aside > s.width + TD.enemies[e.type].size * 0.6) continue;
+        // An electric net spreads over the whole range and strikes everyone in it at once; a fuller net strikes harder.
+        const power = s.damage * (1 + s.charge * Math.min(config.netCrowd, inRange.length - 1));
+        g.events.push({ type: 'particle', from: t, x: t.x, y: t.y, range: s.range, caught: inRange.map((e) => ({ x: e.x, y: e.y, air: !!TD.enemies[e.type].air })) });
+        for (const e of inRange) {
           if (s.weaken >= e.weak) { e.weak = s.weaken; e.weakLeft = 2; }
-          hit(g, e, s.damage);
+          hit(g, e, power);
         }
-        g.events.push({ type: 'particle', from: t, x: t.x + dx * s.range, y: t.y + dy * s.range, width: s.width, air: !!TD.enemies[target.type].air });
       } else if (t.type === 'tesla') {
         // Lightning: hits one, then keeps jumping to the nearest enemy it has not touched yet, a little weaker each time.
         const struck = [target], path = [{ x: target.x, y: target.y, air: !!TD.enemies[target.type].air }];
@@ -302,7 +297,7 @@
     const g = create();
     for (const t of note.towers) {
       if (!TD.towers[t.type] || !canBuild(g, t.x, t.y)) return null;
-      g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0, aim: { x: t.x + 1, y: t.y } });
+      g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0 });
     }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
     return Object.assign(g, { money: note.money, lives: note.lives, wave: note.wave });
