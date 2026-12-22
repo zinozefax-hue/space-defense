@@ -28,7 +28,7 @@
   function create() {
     return {
       money: config.startMoney, lives: config.startLives, wave: 0, status: 'ready', // ready | wave | won | lost
-      time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], events: [], nextId: 1,
+      time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], barrels: [], events: [], nextId: 1,
     };
   }
 
@@ -38,9 +38,10 @@
     const t = TD.towers[type];
     const at = (track) => (t.tracks.includes(track) ? TD.tracks[track].at[up[track] || 0] : 0);
     return {
-      damage: t.damage * at('power'), rate: t.rate * at('rate'), range: t.range * at('range'),
+      damage: t.damage * at('power'), rate: (t.rate || 0) * at('rate'), range: (t.range || 0) * at('range'),
       width: (t.width || 0) + at('beam'), splash: (t.splash || 0) + at('blast'),
       split: at('split'), burn: at('burn'), weaken: at('weaken'), twin: at('twin'), jumps: (t.jumps || 0) + at('chain'), giant: at('giant'),
+      every: t.every ? t.every / at('make') : 0, store: (t.store || 0) + at('store'), fire: at('fire'),
     };
   }
   const upgradesOf = (t) => Object.values(t.up).reduce((a, b) => a + b, 0);
@@ -58,6 +59,7 @@
     if (isOver(g) || !canBuild(g, x, y) || g.money < cost) return null;
     g.money -= cost;
     const tower = { id: g.nextId++, type, x, y, up: Object.fromEntries(TD.towers[type].tracks.map((k) => [k, 0])), wait: 0, spent: cost, aim: { x: x + 1, y } };
+    if (type === 'barrel') Object.assign(tower, { stock: 1, wait: TD.towers.barrel.every }); // the first one comes with the tower
     g.towers.push(tower);
     g.events.push({ type: 'build', x, y });
     return tower;
@@ -182,6 +184,37 @@
     g.shots.push({ ...shot, speed: 6, splash: s.splash, air: !!TD.enemies[target.type].air });
   }
 
+  // ---- explosive barrels: made by their tower, laid on the path by hand, set off by whoever comes near
+  const ROOM = 0.45; // least distance between two barrels
+  function canLay(g, dist) { return dist >= 0.5 && dist <= pathLength - 0.5 && !g.barrels.some((b) => Math.abs(b.dist - dist) < ROOM); }
+  function layBarrel(g, t, dist) {
+    if (isOver(g) || t.type !== 'barrel' || !g.towers.includes(t) || !(t.stock > 0) || !canLay(g, dist)) return false;
+    const s = stats(t.type, t.up), { x, y } = pointAt(dist);
+    t.stock--;
+    g.barrels.push({ dist, x, y, age: 0, damage: s.damage, splash: s.splash, fire: s.fire });
+    g.events.push({ type: 'lay', x, y });
+    return true;
+  }
+  function makeBarrels(g, t) {
+    const s = stats(t.type, t.up);
+    t.wait = Math.min(t.wait, s.every);
+    if (t.stock >= s.store) t.wait = s.every;
+    else if (t.wait === 0) { t.stock++; t.wait = s.every; g.events.push({ type: 'made', x: t.x, y: t.y }); }
+  }
+  function watchBarrels(g, dt) {
+    for (const b of g.barrels) {
+      b.age += dt;
+      if (b.age < 0.25 || !g.enemies.some((e) => e.hp > 0 && Math.abs(e.dist - b.dist) < 0.3)) continue;
+      b.done = true;
+      for (const e of g.enemies.filter((o) => o.hp > 0 && near(o, b, b.splash))) {
+        if (b.fire > 0 && b.fire >= e.burn) { e.burn = b.fire; e.burnLeft = 3; }
+        hit(g, e, b.damage);
+      }
+      g.events.push({ type: 'boom', kind: 'barrel', x: b.x, y: b.y, size: b.splash * 1.3, air: false });
+    }
+    g.barrels = g.barrels.filter((b) => !b.done);
+  }
+
   function moveShots(g, dt) {
     for (const s of [...g.shots]) {
       if (s.target.hp > 0 && !s.target.gone) { s.tx = s.target.x; s.ty = s.target.y; }
@@ -235,9 +268,11 @@
     g.enemies = g.enemies.filter((e) => !e.gone);
     for (const t of g.towers) {
       t.wait = Math.max(0, t.wait - dt);
-      if (t.wait === 0) fire(g, t);
+      if (t.type === 'barrel') makeBarrels(g, t);
+      else if (t.wait === 0) fire(g, t);
     }
     moveShots(g, dt);
+    watchBarrels(g, dt);
     g.enemies = g.enemies.filter((e) => e.hp > 0);
 
     if (g.lives <= 0) {
@@ -260,7 +295,7 @@
   // Between waves the whole game fits in a small note, so closing the app loses nothing.
   function save(g) {
     if (g.status !== 'ready') return null;
-    return { v: 3, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent }) => ({ type, x, y, up: { ...up }, spent })) };
+    return { v: 3, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent, stock }) => ({ type, x, y, up: { ...up }, spent, ...(type === 'barrel' && { stock }) })), barrels: g.barrels.map(({ dist, damage, splash, fire }) => ({ dist, damage, splash, fire })) };
   }
   function load(note) {
     if (!note || note.v !== 3 || !(note.wave < TD.waves.length)) return null;
@@ -269,10 +304,11 @@
       if (!TD.towers[t.type] || !canBuild(g, t.x, t.y)) return null;
       g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0, aim: { x: t.x + 1, y: t.y } });
     }
+    g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
     return Object.assign(g, { money: note.money, lives: note.lives, wave: note.wave });
   }
 
   const stars = (g) => (g.status !== 'won' ? 0 : g.lives >= 18 ? 3 : g.lives >= 10 ? 2 : 1);
 
-  TD.engine = { blocked, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, stars, pointAt, pathLength, pathCells };
+  TD.engine = { blocked, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, canLay, layBarrel, stars, pointAt, pathLength, pathCells };
 })();

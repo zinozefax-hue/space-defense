@@ -5,9 +5,14 @@ require('../js/engine.js');
 const TD = globalThis.TD;
 const E = TD.engine;
 
+// Lays every ready barrel a little in front of the enemy that has come farthest, the way a player would.
+function layAll(g) {
+  const lead = Math.max(0, ...g.enemies.map((e) => e.dist));
+  for (const t of g.towers) if (t.type === 'barrel') for (let d = Math.max(2, lead + 1.2); t.stock > 0 && d < lead + 12; d += 0.5) E.layBarrel(g, t, d);
+}
 function runWave(g) {
   E.startWave(g);
-  for (let i = 0; i < 60 * 400 && g.status === 'wave'; i++) { E.step(g, 1 / 60); g.events = []; }
+  for (let i = 0; i < 60 * 400 && g.status === 'wave'; i++) { if (i % 60 === 0) layAll(g); E.step(g, 1 / 60); g.events = []; }
   assert.notEqual(g.status, 'wave', 'a wave must end');
 }
 
@@ -95,7 +100,8 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
   for (const type of Object.keys(TD.towers)) for (const enemy of Object.keys(TD.enemies)) {
     const g = E.create();
     g.money = 1000;
-    E.build(g, type, 1, 1);
+    const tower = E.build(g, type, 1, 1);
+    if (type === 'barrel') assert.ok(E.layBarrel(g, tower, 1));
     E.startWave(g);
     g.queue = [{ type: enemy, at: 0 }, { type: 'grunt', at: 999 }];
     let hurt = false;
@@ -131,6 +137,30 @@ test('lightning jumps from one enemy to the next, and more with upgrades', () =>
   };
   assert.equal(count(0), 3);
   assert.equal(count(2), 5);
+});
+
+test('barrels: made only during a wave up to what fits, laid only on the path with room between, gone after one blast', () => {
+  const g = E.create();
+  g.money = 5000;
+  const t = E.build(g, 'barrel', 1, 1);
+  assert.equal(t.stock, 1, 'one comes with the tower');
+  for (let i = 0; i < 600; i++) E.step(g, 1 / 60);
+  assert.equal(t.stock, 1, 'nothing is made between waves');
+  assert.equal(E.layBarrel(g, t, 0.1), false, 'not in the gate');
+  assert.ok(E.layBarrel(g, t, 2));
+  assert.equal(E.layBarrel(g, t, 5), false, 'none left');
+  E.startWave(g);
+  g.queue = [{ type: 'grunt', at: 1 }, { type: 'grunt', at: 1.2 }, { type: 'grunt', at: 999 }];
+  for (let i = 0; i < 60 * 30; i++) E.step(g, 1 / 60);
+  assert.equal(t.stock, 3, 'the store is full');
+  assert.equal(g.barrels.length, 0, 'it went off');
+  assert.equal(g.enemies.length, 0, 'and took both with it');
+  assert.ok(E.layBarrel(g, t, 6));
+  assert.equal(E.layBarrel(g, t, 6.2), false, 'too close to the other');
+  g.status = 'ready';
+  const back = E.load(JSON.parse(JSON.stringify(E.save(g))));
+  assert.deepEqual(E.save(back), E.save(g), 'saved with the game');
+  assert.equal(back.barrels.length, 1);
 });
 
 test('scenery never sits on the path', () => {
@@ -179,6 +209,8 @@ test('balance: a mixed defence wins, a one-trick defence does not', () => {
     missileOnly: ['missile', 'up', 'up', 'up'],
     teslaOnly: ['tesla', 'up', 'up', 'up'],
     particleOnly: ['particle', 'up', 'up', 'up'],
+    barrelOnly: ['barrel', 'up', 'up', 'up'],
+    withBarrels: ['laser', 'laser', 'barrel', 'missile', 'up', 'up', 'up', 'tesla', 'up', 'up', 'up', 'up', 'barrel', 'up', 'up', 'up', 'up', 'up', 'up', 'up', 'up'],
   };
   const out = Object.fromEntries(Object.entries(lists).map(([k, l]) => [k, play(l)]));
   for (const [k, g] of Object.entries(out)) console.log(k, g.status, 'wave', g.wave, 'lives', g.lives, 'money', g.money, 'towers', g.towers.length);
@@ -186,4 +218,6 @@ test('balance: a mixed defence wins, a one-trick defence does not', () => {
   assert.equal(out.laserOnly.status, 'lost');
   assert.equal(out.teslaOnly.status, 'lost');
   assert.equal(out.particleOnly.status, 'lost');
+  assert.equal(out.barrelOnly.status, 'lost');
+  assert.equal(out.withBarrels.status, 'won');
 });

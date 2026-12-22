@@ -48,6 +48,12 @@
       damage: 55, rate: 0.5, range: 2.6, jumps: 2,
       tracks: ['power', 'rate', 'range', 'chain', 'giant'],
     },
+    // Does not shoot. It makes explosive barrels while a wave is running, and the player drags them onto the path.
+    barrel: {
+      name: 'חביות', about: 'חביות נפץ שמניחים בשביל', color: '#b8432f', cost: 90,
+      damage: 80, every: 7, splash: 0.9, store: 3,
+      tracks: ['power', 'make', 'blast', 'store', 'fire'],
+    },
   };
 
   // Upgrade tracks. at = the value at level 0..5; price = share of the tower's own cost for level 1.
@@ -63,6 +69,9 @@
     weaken: { name: 'החלשה', price: 0.8, at: [0, 0.1, 0.2, 0.3, 0.4, 0.5], show: (v) => `נזק +${Math.round(v * 100)}%` },
     blast: { name: 'רדיוס', price: 0.5, at: [0, 0.12, 0.24, 0.38, 0.52, 0.7], show: (v) => `פיצוץ ${(0.9 + v).toFixed(1)}` },
     twin: { name: 'טיל תאום', price: 0.7, at: [0, 0.2, 0.4, 0.6, 0.8, 1], show: (v) => `בעוצמה ${Math.round(v * 100)}%` },
+    make: { name: 'קצב ייצור', price: 0.6, at: [1, 1.2, 1.45, 1.75, 2.1, 2.6], show: (v) => `כל ${(7 / v).toFixed(1)} שניות` },
+    store: { name: 'מחסן', price: 0.4, at: [0, 1, 2, 3, 4, 5], show: (v) => `עד ${3 + v} חביות` },
+    fire: { name: 'אש', price: 0.6, at: [0, 6, 12, 20, 30, 45], show: (v) => `${v} לשנייה` },
     chain: { name: 'קפיצות', price: 0.6, at: [0, 1, 2, 3, 4, 6], show: (v) => `עד ${3 + v} אויבים` },
     giant: { name: 'נגד שריון', price: 0.5, at: [0, 0.2, 0.4, 0.65, 0.9, 1.2], show: (v) => `נזק +${Math.round(v * 100)}%` },
   };
@@ -108,7 +117,7 @@
   TD.text = {
     title: 'מגיני החלל',
     intro: 'הרובוטים יוצאים מהשער ומתפתלים בסמטאות המבצר עד המגדל המרכזי. בונים מגדלים על החומות ועוצרים אותם.',
-    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
+    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל החביות גוררים חבית נפץ באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
     play: 'מתחילים', carryOn: (n) => `ממשיכים מגל ${n}`, fresh: 'משחק חדש', best: 'השיא שלך',
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
@@ -120,6 +129,7 @@
     won: 'המבצר ניצל!', wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`,
     lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד הכבדים.`,
     again: 'עוד משחק', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
+    barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,
   };

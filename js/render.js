@@ -88,21 +88,27 @@
   // How grown a tower looks: missiles count every upgrade, the others go up in four steps.
   const grown = (w) => { const n = TD.engine.upgradesOf(w); return w.type === 'missile' ? n : rankOf(n); };
   const volley = (n) => 1 + Math.floor(n / 6); // rockets in the air for one shot
+  const seen = new WeakMap(), wheels = new WeakMap();
   const aims = new WeakMap(), headings = new WeakMap(), kicks = new Map();
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   const TOWER = [-0.85, -2.6, 0.95, 0.7];
 
-  function drawTower(c, type, x, y, rank, angle, kick, t) {
+  function drawTower(c, type, x, y, rank, angle, kick, t, w, stock = 2) {
     const [u, v] = P(x, y, WALL), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
-    const out = type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
+    const out = type === 'barrel' ? stock : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
     if (type === 'particle') {
       const away = Math.cos(angle) + Math.sin(angle) < 0, back = Math.max(0, 1 - kick / 0.16) * 0.08; // pointing away: the barrel goes behind the dome
       if (!away) paint(); c.save(); const [bx, by] = P(-Math.cos(angle) * back, -Math.sin(angle) * back); c.translate(bx, by); A.barrel(c, angle, rank); c.restore(); if (away) paint();
     } else paint();
+    if (type === 'barrel') {
+      const busy = w && w.wait !== seen.get(w); if (w) seen.set(w, w.wait); // the wheel turns and the chimney smokes only while it works
+      if (busy) wheels.set(w, (wheels.get(w) || 0) + 0.045); A.gear(c, (w && wheels.get(w)) || 0);
+      if (busy) for (let i = 0; i < 3; i++) { const k = (t * 0.55 + i / 3) % 1, [a, b] = P(-0.2, -0.2, 1.2 + rank * 0.05); c.globalAlpha = 0.75 * (1 - k); oval(c, a + k * 0.16, b - k * 0.55, 0.06 + k * 0.1, 0.06 + k * 0.1, '#fff4f0'); c.globalAlpha = 1; }
+    }
     const top = -A.HEAD[type](rank) * Z;
     if (type === 'tesla' && kick > 0.25) { if (Math.sin(t * 9 + x * 3 + y) > 0.2) { const a = Math.floor(t * 11 + x) * 2.4; bolt(c, 0, top, Math.cos(a) * 0.42, top + Math.sin(a) * 0.3, 0.025, 0.9); } }
-    else if (type !== 'particle' && kick < 0.12) { const r = 0.34 * (1 - kick / 0.12); poly(c, [[-r, top], [-r * 0.25, top - r * 0.25], [0, top - r], [r * 0.25, top - r * 0.25], [r, top], [r * 0.25, top + r * 0.25], [0, top + r], [-r * 0.25, top + r * 0.25]], '#fffaf0', 0); }
+    else if (type !== 'particle' && type !== 'barrel' && kick < 0.12) { const r = 0.34 * (1 - kick / 0.12); poly(c, [[-r, top], [-r * 0.25, top - r * 0.25], [0, top - r], [r * 0.25, top - r * 0.25], [r, top], [r * 0.25, top + r * 0.25], [0, top + r], [-r * 0.25, top + r * 0.25]], '#fffaf0', 0); }
     c.restore();
   }
 
@@ -132,7 +138,7 @@
 
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
-  const LIFE = { laser: 0.11, particle: 0.34, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, leak: 0.7 };
+  const LIFE = { laser: 0.11, particle: 0.34, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
   function clearEffects() { effects = []; bits = []; stains = []; wreck = []; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
@@ -174,11 +180,11 @@
   function addEffect(e) {
     if (['laser', 'particle', 'missile', 'tesla'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
     if (!LIFE[e.type] || effects.length > 160) return;
-    const kind = e.enemy && TD.enemies[e.enemy], onWall = ['build', 'upgrade', 'sell'].includes(e.type);
+    const kind = e.enemy && TD.enemies[e.enemy], onWall = ['build', 'upgrade', 'sell', 'made'].includes(e.type);
     let [u, v] = onWall ? P(e.x, e.y, WALL) : bodyAt({ ...e, air: e.air || (kind && kind.air) });
     if (e.type === 'upgrade') effects = effects.filter((o) => o.type !== 'upgrade' || o.u !== u || o.v !== v);
     effects.push({ ...e, u, v, age: 0, life: LIFE[e.type] });
-    if (e.type === 'boom') { burst(u, v, 9, ['#ffc845', '#f2643d', '#fff1e6'], 2.4, 0.12); if (!e.air) stains.push({ u, v: v + 0.45, r: e.size * 0.75, age: 0, life: 5, color: '#6b3a70' }); }
+    if (e.type === 'boom') { if (e.kind === 'barrel') burst(u, v, 16, ['#dc4a38', '#ffd978', '#4a2347'], 3.4, 0.13); burst(u, v, 9, ['#ffc845', '#f2643d', '#fff1e6'], 2.4, 0.12); if (!e.air) stains.push({ u, v: v + 0.45, r: e.size * 0.75, age: 0, life: 5, color: '#6b3a70' }); }
     if (e.type === 'kill') {
       const r = kind.size * SIZE, scrap = A.creatures[e.enemy], all = scrap.pieces;
       effects.push({ type: 'boom', size: kind.boss ? 2 : kind.size * 1.1, u, v, age: 0, life: kind.boss ? 0.9 : 0.26 });
@@ -227,6 +233,18 @@
     const [u, v] = P(x, y, WALL * 0.5), r = range * Math.SQRT2;
     oval(c, u, v, r, r * K, 'rgba(255,250,240,.26)'); ring(c, u, v, r, '#fff8f0', 3.5 / view.hw); ring(c, u, v, r, color, 1.6 / view.hw);
   }
+  // The barrel on the finger. Over the path it snaps to its place and shows how far the blast will reach.
+  function drawHeld(c, held, t) {
+    const spot = held.spot, [u, v] = spot.ok ? P(spot.x, spot.y) : [(spot.sx - view.x) / view.hw, (spot.sy - view.y) / view.hw], lift = 0.12 + Math.sin(t * 6) * 0.03;
+    if (spot.ok) { const r = held.reach * Math.SQRT2; oval(c, u, v, r, r * K, 'rgba(255,160,80,.28)'); ring(c, u, v, r, '#fff8f0', 3.5 / view.hw); ring(c, u, v, r, '#dc4a38', 1.6 / view.hw); }
+    c.save(); c.translate(u, v - (spot.ok ? lift : 0)); c.globalAlpha = spot.ok ? 1 : 0.7; A.keg(c, 0.1, 0.1, 0, 2); c.restore();
+  }
+  // The point of the path nearest to a point on the screen
+  function pathAt(sx, sy) {
+    const a = (sx - view.x) / view.hw, sum = (sy - view.y) / view.hw / K, x = (sum + a) / 2, y = (sum - a) / 2, E = TD.engine;
+    let best = null; for (let d = 0; d <= E.pathLength; d += 0.1) { const p = E.pointAt(d), far = Math.hypot(p.x - x, p.y - y); if (!best || far < best.far) best = { dist: d, x: p.x, y: p.y, far, sx, sy }; }
+    return best;
+  }
   const tile = (x, y, r) => [P(x - r, y - r, WALL), P(x + r, y - r, WALL), P(x + r, y + r, WALL), P(x - r, y + r, WALL)];
 
   function birds(c, t) {
@@ -246,9 +264,11 @@
     c.drawImage(fort, U.x0, U.y0, U.x1 - U.x0, U.y1 - U.y0);
     for (const d of stains) { d.age += dt; c.globalAlpha = Math.max(0, 0.3 * (1 - d.age / d.life)); oval(c, d.u, d.v, d.r, d.r * K, d.color); } c.globalAlpha = 1; stains = stains.filter((d) => d.age < d.life);
     if (ui.picked) for (let x = 0; x < map.cols; x++) for (let y = 0; y < map.rows; y++) if (E.canBuild(g, x, y)) { poly(c, tile(x, y, 0.4), 'rgba(255,255,255,.62)', 0); poly(c, tile(x, y, 0.33), 'rgba(120,205,200,.6)', 0); }
-    if (ui.selected) drawRange(c, ui.selected.x, ui.selected.y, E.stats(ui.selected.type, ui.selected.up).range, TD.towers[ui.selected.type].color);
+    const held = ui.held && ui.held.moved ? ui.held : null;
+    if (held) for (const cell of E.pathCells) { const [x, y] = cell.split(',').map(Number), [u, v] = P(x, y); oval(c, u, v, 0.13, 0.13 * K, 'rgba(255,250,240,.85)'); } // where a barrel can go
+    if (ui.selected && TD.towers[ui.selected.type].range) drawRange(c, ui.selected.x, ui.selected.y, E.stats(ui.selected.type, ui.selected.up).range, TD.towers[ui.selected.type].color);
     const ghost = ui.picked && ui.hover && ui.hover.x >= 0 && ui.hover.y >= 0 && ui.hover.x < map.cols && ui.hover.y < map.rows ? ui.hover : null, ok = ghost && E.canBuild(g, ghost.x, ghost.y);
-    if (ghost && ok) drawRange(c, ghost.x, ghost.y, TD.towers[ui.picked].range, TD.towers[ui.picked].color);
+    if (ghost && ok && TD.towers[ui.picked].range) drawRange(c, ghost.x, ghost.y, TD.towers[ui.picked].range, TD.towers[ui.picked].color);
     if (ghost && !ok) { const z = WALL - height(ghost.x, ghost.y); c.save(); c.translate(0, z * Z); poly(c, tile(ghost.x, ghost.y, 0.46), 'rgba(214,30,70,.55)', 0); c.restore(); }
     for (const w of g.towers) A.castShadow(c, w.x, w.y, 0.24, WALL, A.HEAD[w.type](0) * 0.85);
     for (const e of g.enemies) { const k = TD.enemies[e.type], r = k.size * SIZE, [u, v] = P(e.x, e.y); oval(c, u + r * (k.air ? 0.1 : 0.45), v + (k.air ? 0.05 : 0.02), r * 1.1, r * 0.42, 'rgba(84,34,96,.3)', k.air ? 0 : -0.12); }
@@ -264,7 +284,11 @@
     for (const w of g.towers) list.push([w.x + w.y, () => {
       const key = `${w.x},${w.y}`, kick = (kicks.get(key) ?? 9) + dt; kicks.set(key, kick);
       const goal = Math.atan2(w.aim.y - w.y, w.aim.x - w.x), angle = turnTo(aims.get(w) ?? goal, goal, Math.min(1, dt * 16)); aims.set(w, angle);
-      drawTower(c, w.type, w.x, w.y, grown(w), angle, kick, t);
+      drawTower(c, w.type, w.x, w.y, grown(w), angle, kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
+    }]);
+    for (const b of g.barrels) list.push([b.x + b.y - 0.1, () => {
+      const [u, v] = P(b.x, b.y); oval(c, u + 0.12, v + 0.14, 0.27, 0.1, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2);
+      if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.42); oval(c, a, d, 0.06, 0.06, '#fff1b8'); oval(c, a, d, 0.035, 0.035, '#ff5f3c'); }
     }]);
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
     movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);
@@ -272,6 +296,8 @@
     for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 0.6, 9, 0); c.globalAlpha = 1; }
+
+    if (held) drawHeld(c, held, t);
 
     c.setTransform(q, 0, 0, q, 0, 0);
     c.font = `800 ${Math.max(13, view.hw * 0.46)}px Heebo, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
@@ -283,9 +309,9 @@
   function icon(canvas, kind, type) {
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
-    if (kind === 'tower') { const s = size / 2.35; c.translate(size / 2, size * 0.8); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'particle') A.barrel(c, 0.2, 0); }
+    if (kind === 'tower') { const s = size / 2.35; c.translate(size / 2, size * 0.8); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'particle') A.barrel(c, 0.2, 0); if (type === 'barrel') A.gear(c, 0.1); }
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, focus, follow, resize, pan, zoom, cellAt, towerAt, px, draw, addEffect, clearEffects, icon };
+  TD.render = { view, focus, follow, resize, pan, zoom, cellAt, towerAt, pathAt, px, draw, addEffect, clearEffects, icon };
 })();

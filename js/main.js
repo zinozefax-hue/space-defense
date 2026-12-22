@@ -3,7 +3,7 @@
   const { engine: E, render: R, sound: S, text: T } = TD;
   const $ = (id) => document.getElementById(id);
   const canvas = $('field');
-  const ui = { picked: null, selected: null, hover: null };
+  const ui = { picked: null, selected: null, hover: null, held: null };
   let game = E.create();
   let running = false; // false while a full-screen panel is open
   let speed = 1;
@@ -47,7 +47,7 @@
     ui.selected = tower;
     ui.picked = null;
     ui.hover = null;
-    if (tower) { $('ring').classList.add('opening'); buildRing(); }
+    if (tower) { $('toast').classList.remove('on'); $('ring').classList.add('opening'); buildRing(); }
     if (tower) { const at = getComputedStyle($('ring')), n = (v) => parseFloat(at.getPropertyValue(v)); R.focus(tower, n('--rx') * 0.87 + n('--w') / 2 + 8, n('--ry') + n('--h') / 2 + 8); } else R.focus(null);
     refresh();
   }
@@ -143,11 +143,18 @@
     if (!running || e.button) return;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, spot(e));
-    if (fingers.size === 1) { slide = { at: spot(e), moved: false }; ui.hover = cellOf(e); }
-    else { slide = { at: spot(e), moved: true }; ui.hover = null; }
+    ui.held = null;
+    if (fingers.size === 1) {
+      slide = { at: spot(e), moved: false };
+      ui.hover = cellOf(e);
+      // A finger that goes down on a barrel tower takes a barrel along; lifted without moving it is just a tap.
+      const { x, y } = cellOf(e), t = !ui.picked && (R.towerAt(game, ...spot(e)) || E.towerAt(game, x, y));
+      if (t && t.type === 'barrel' && t.stock > 0) ui.held = { tower: t, moved: false, reach: E.stats(t.type, t.up).splash, spot: null };
+    } else { slide = { at: spot(e), moved: true }; ui.hover = null; }
   });
   canvas.addEventListener('pointermove', (e) => {
     const old = fingers.get(e.pointerId), now = spot(e);
+    if (old && ui.held) { carry(e, now); fingers.set(e.pointerId, now); return; }
     if (!old) { if (e.pointerType === 'mouse') ui.hover = cellOf(e); return; }
     if (fingers.size === 2) {
       const other = [...fingers].find(([id]) => id !== e.pointerId)[1], far = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
@@ -158,12 +165,29 @@
     else if (Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) > 9) { slide.moved = true; R.pan(now[0] - old[0], now[1] - old[1]); }
     fingers.set(e.pointerId, now);
   });
+  function carry(e, now) {
+    if (!ui.held.moved) {
+      if (Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) < 9) return;
+      if (ui.selected) select(null);
+      ui.held.moved = true;
+    }
+    const spot = R.pathAt(now[0], now[1] - (e.pointerType === 'mouse' ? 0 : 44)); // above the finger, so it can be seen
+    ui.held.spot = Object.assign(spot, { near: spot.far < 0.8, ok: spot.far < 0.8 && E.canLay(game, spot.dist) });
+  }
+  function letGo() {
+    const { tower, spot } = ui.held;
+    ui.held = null;
+    if (!E.layBarrel(game, tower, spot.ok ? spot.dist : -1)) toast(spot.near ? T.tooClose : T.offPath); // it goes back to the tower
+    refresh();
+  }
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = spot(e); R.zoom(Math.exp(-e.deltaY * 0.0014), x, y); }, { passive: false });
   canvas.addEventListener('pointerleave', () => { if (!drag) ui.hover = null; });
-  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = null; });
+  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = ui.held = null; });
   canvas.addEventListener('pointerup', (e) => {
     const mine = fingers.delete(e.pointerId);
     if (e.pointerType !== 'mouse') ui.hover = null;
+    if (mine && running && ui.held && ui.held.moved) return letGo();
+    ui.held = null;
     if (!mine || !running || slide.moved || (drag && drag.moved)) return; // a drag from a card is finished above
     const { x, y } = cellOf(e);
     const tower = E.towerAt(game, x, y) || (!ui.picked && R.towerAt(game, ...spot(e)));
@@ -267,6 +291,7 @@
   // ---- full-screen panels
   function openSheet(kind) {
     running = false;
+    ui.held = null;
     hideMenu();
     const box = $('sheet-body');
     const parts = [];
@@ -311,8 +336,9 @@
   function handle(e) {
     S.play(e.type);
     R.addEffect(e);
-    if (['build', 'upgrade', 'sell', 'waveDone'].includes(e.type)) keep();
+    if (['build', 'upgrade', 'sell', 'lay', 'waveDone'].includes(e.type)) keep();
     if (e.type === 'waveDone') { saveBest(e.wave); toast(T.waveDone(e.wave, e.bonus)); }
+    if (e.type === 'build' && E.towerAt(game, e.x, e.y)?.type === 'barrel') toast(T.barrelHint);
     if (e.type === 'boss') toast(T.bossComing(TD.enemies[e.enemy].name));
     if (e.type === 'won') saveBest(game.wave);
     if (e.type === 'won' || e.type === 'lost') { forget(); select(null); setTimeout(() => openSheet(e.type), 700); }

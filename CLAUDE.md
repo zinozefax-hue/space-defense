@@ -31,3 +31,4 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - Upgrades open in a ring around the tower on the map (`#ring`), never in a menu below; the map slides to make room. Birds fly only behind the fortress. No vehicles: the heavy enemy is a walking robot with a drill and a claw.
 - The installed game checks for a newer version when it opens or comes back to the screen, and loads it only when no wave is running. The opening screen shows the version time.
 - Everything that is not play (pause, save, sound, how to play, restart, save and leave) lives in the three-dots menu; only the speed button stays beside it. The menu stops the clock.
+- The barrel tower does not shoot: it makes explosive barrels during a wave, and the player drags one from the tower with a finger onto the path, where it waits like a mine. A tap on it still opens the upgrades.

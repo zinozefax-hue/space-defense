@@ -15,6 +15,8 @@
     kill: ['triangle', 520, 900, 0.07, 0.04, 0.06],
     build: ['triangle', 260, 520, 0.12, 0.12, 0],
     upgrade: ['triangle', 500, 1200, 0.2, 0.1, 0],
+    lay: ['triangle', 240, 110, 0.12, 0.13, 0],
+    made: ['triangle', 380, 480, 0.07, 0.035, 0.1],
     sell: ['triangle', 500, 250, 0.14, 0.1, 0],
     leak: ['sawtooth', 220, 80, 0.4, 0.12, 0.15],
     boss: ['sawtooth', 90, 60, 1, 0.16, 1],
