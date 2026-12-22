@@ -30,3 +30,4 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - The missile tower is a rack of missiles lying down: three at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.
 - Upgrades open in a ring around the tower on the map (`#ring`), never in a menu below; the map slides to make room. Birds fly only behind the fortress. No vehicles: the heavy enemy is a walking robot with a drill and a claw.
 - The installed game checks for a newer version when it opens or comes back to the screen, and loads it only when no wave is running. The opening screen shows the version time.
+- Everything that is not play (pause, save, sound, how to play, restart, save and leave) lives in the three-dots menu; only the speed button stays beside it. The menu stops the clock.

@@ -21,8 +21,7 @@
     <div class="stat"><span>גל</span><b id="wave" dir="ltr"></b></div>
     <div class="tools">
       <button id="speed" aria-label="מהירות"></button>
-      <button id="sound" aria-label="צליל"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
-      <button id="pause" aria-label="עצירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+      <button id="more" aria-label="תפריט" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="12" cy="19" r="2.200"/></g></svg></button>
     </div>
   </header>
   <main><canvas id="field"></canvas><div id="ring" role="group" hidden></div><div id="toast" role="status"></div></main>
@@ -32,6 +31,7 @@
       <div id="cards"></div>
     </section>
   </footer>
+  <div id="menu" hidden><div id="menu-list" role="menu"></div></div>
   <div id="sheet" role="dialog" aria-modal="true"><div id="sheet-body"></div></div>
   <script src="js/config.js"></script>
   <script src="js/engine.js"></script>

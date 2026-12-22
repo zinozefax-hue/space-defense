@@ -180,12 +180,59 @@
   });
 
   // ---- top bar
-  $('pause').addEventListener('click', () => openSheet('paused'));
   $('speed').addEventListener('click', () => { speed = (speed % 3) + 1; refresh(); });
-  $('sound').addEventListener('click', () => { S.wake(); S.toggle(); refresh(); });
+  // The three dots. The game stands still while the menu is open.
+  const ICONS = {
+    pause: '<path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+    save: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7"/>',
+    sound: '<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+    mute: '<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l5 6M21 9l-5 6"/>',
+    how: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700"/><circle cx="12" cy="16.800" r="1.200" fill="currentColor"/>',
+    again: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12a7 7 0 1 0 2.500-5.400M5 4v4h4"/>',
+    leave: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13 4H5v16h8M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/>',
+  };
+  function buildMenu() {
+    const midWave = game.status === 'wave' ? T.midWave(game.wave) : '';
+    const item = (icon, label, note, action) => {
+      const b = el('button');
+      b.dataset.do = icon === 'mute' ? 'sound' : icon;
+      b.setAttribute('role', 'menuitem');
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>`;
+      b.append(el('b', '', label));
+      if (note) b.append(el('small', '', note));
+      b.addEventListener('click', action);
+      return b;
+    };
+    const items = [
+      item('pause', T.pause, '', () => openSheet('paused')),
+      item('save', T.save, midWave, () => { keep(); closeMenu(); toast(T.saved); }),
+      item(S.isMuted() ? 'mute' : 'sound', T.sound(!S.isMuted()), '', () => { S.wake(); S.toggle(); buildMenu(); }),
+      item('how', T.how, '', () => openSheet('how')),
+      item('again', T.restart, '', () => openSheet('sure')),
+      item('leave', T.leave, midWave, leave),
+    ];
+    items.at(-1).classList.add('last');
+    $('menu-list').replaceChildren(...items);
+  }
+  function openMenu() {
+    if (!running || game.status === 'won' || game.status === 'lost') return;
+    running = false;
+    select(null);
+    buildMenu();
+    $('menu').style.setProperty('--top', `${Math.round($('more').getBoundingClientRect().bottom + 6)}px`);
+    $('menu').hidden = false;
+    $('more').setAttribute('aria-expanded', 'true');
+  }
+  function hideMenu() { $('menu').hidden = true; $('more').setAttribute('aria-expanded', 'false'); }
+  function closeMenu() { hideMenu(); running = true; refresh(); }
+  // Out to the opening screen. What was saved waits there; in mid-wave that is the moment before the wave began.
+  function leave() { keep(); game = TD.game = kept() || E.create(); R.clearEffects(); speed = 1; refresh(); openSheet('intro'); }
+  $('more').addEventListener('click', openMenu);
+  $('menu').addEventListener('click', (e) => { if (e.target === $('menu')) closeMenu(); });
   document.addEventListener('pointerdown', S.wake);
   document.addEventListener('visibilitychange', () => { if (document.hidden && running && game.status === 'wave') openSheet('paused'); });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('menu').hidden) return closeMenu();
     if (!running) return;
     const type = Object.keys(TD.towers)[Number(e.key) - 1];
     if (type) { if (ui.selected) select(null); pick(type); }
@@ -199,8 +246,6 @@
     set('money', game.money);
     set('wave', `${game.wave}/${TD.waves.length}`);
     set('speed', `×${speed}`);
-    $('sound').classList.toggle('off', S.isMuted());
-    $('sound').setAttribute('aria-pressed', String(!S.isMuted()));
     $('ring').hidden = !ui.selected;
     for (const b of $('cards').children) {
       b.classList.toggle('poor', game.money < TD.towers[b.dataset.tower].cost);
@@ -222,6 +267,7 @@
   // ---- full-screen panels
   function openSheet(kind) {
     running = false;
+    hideMenu();
     const box = $('sheet-body');
     const parts = [];
     const button = (label, cls, action) => { const b = el('button', cls, label); b.addEventListener('click', action); return b; };
@@ -230,18 +276,21 @@
       for (const type of types) { const c = el('canvas'); r.append(c); requestAnimationFrame(() => R.icon(c, name, type)); }
       return r;
     };
+    const helpList = () => { const list = el('ul'); T.help.forEach((h) => list.append(el('li', '', h))); return list; };
     if (kind === 'intro') {
       parts.push(row(['grunt', 'drone', 'tank', 'manta', 'blob'], 'enemy'), el('h1', '', T.title), el('p', '', T.intro));
-      const list = el('ul');
-      T.help.forEach((h) => list.append(el('li', '', h)));
-      parts.push(list);
+      parts.push(helpList());
       const old = kept();
       if (readBest()) parts.push(el('p', 'best', `${T.best}: ${T.wave} ${readBest()}`));
       if (old) parts.push(button(T.carryOn(old.wave + 1), 'main', () => { game = TD.game = old; closeSheet(); }), button(T.fresh, 'second', restart));
       else parts.push(button(T.play, 'main', closeSheet));
       if (location.protocol !== 'file:') parts.push(el('small', 'version', T.version(new Date(document.lastModified))));
     } else if (kind === 'paused') {
-      parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', restart));
+      parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', () => openSheet('sure')));
+    } else if (kind === 'how') {
+      parts.push(el('h1', '', T.how), helpList(), button(T.back, 'main', closeSheet));
+    } else if (kind === 'sure') {
+      parts.push(el('h1', '', T.sure), el('p', '', T.sureNote), button(T.sureNo, 'main', closeSheet), button(T.sureYes, 'second', restart));
     } else {
       const won = kind === 'won';
       if (won) {
