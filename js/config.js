@@ -70,15 +70,15 @@
   // speed = cells per second, armor = taken off every hit, harm = lives lost if it gets through.
   // air = it flies. It still follows the one path, above the ground.
   TD.enemies = {
-    grunt: { name: 'לוחמים', hp: 42, speed: 1.31, armor: 0, reward: 6, harm: 1, size: 0.3 },
-    scout: { name: 'זריזים', hp: 28, speed: 2.38, armor: 0, reward: 5, harm: 1, size: 0.25 },
+    grunt: { name: 'רובוטי קרב', hp: 42, speed: 1.31, armor: 0, reward: 6, harm: 1, size: 0.3 },
+    scout: { name: 'גלגלונים', hp: 28, speed: 2.38, armor: 0, reward: 5, harm: 1, size: 0.25 },
     tank: { name: 'משוריינים', hp: 150, speed: 0.94, armor: 6, reward: 15, harm: 2, size: 0.38 },
-    blob: { name: 'מתפצלים', hp: 95, speed: 1.13, armor: 0, reward: 8, harm: 2, size: 0.36, splitInto: 'mini', splitCount: 3 },
-    mini: { name: 'קטנטנים', hp: 22, speed: 1.75, armor: 0, reward: 2, harm: 1, size: 0.18 },
+    blob: { name: 'מתפרקים', hp: 95, speed: 1.13, armor: 0, reward: 8, harm: 2, size: 0.36, splitInto: 'mini', splitCount: 3 },
+    mini: { name: 'קוביונים', hp: 22, speed: 1.75, armor: 0, reward: 2, harm: 1, size: 0.18 },
     drone: { name: 'רחפנים', hp: 30, speed: 2, armor: 0, reward: 5, harm: 1, size: 0.27, air: true },
-    manta: { name: 'מנטות', hp: 125, speed: 1.31, armor: 2, reward: 12, harm: 2, size: 0.42, air: true },
-    crusher: { name: 'מלך החרקים', hp: 1500, speed: 0.56, armor: 6, reward: 150, harm: 10, size: 0.62, boss: true },
-    mothership: { name: 'ספינת האם', hp: 2100, speed: 0.5, armor: 6, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
+    manta: { name: 'סילונים', hp: 125, speed: 1.31, armor: 2, reward: 12, harm: 2, size: 0.42, air: true },
+    crusher: { name: 'ענק הברזל', hp: 1500, speed: 0.56, armor: 6, reward: 150, harm: 10, size: 0.62, boss: true },
+    mothership: { name: 'המפעל המעופף', hp: 2100, speed: 0.5, armor: 6, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
   };
 
   // [enemy, how many, seconds between them, seconds from the start of the wave]
@@ -107,16 +107,16 @@
 
   TD.text = {
     title: 'מגיני החלל',
-    intro: 'החייזרים יוצאים מהשער ומתפתלים בסמטאות המבצר עד המגדל המרכזי. בונים מגדלים על החומות ועוצרים אותם.',
-    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית: 25 שדרוגים לכל אחד', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף ספינת האם'],
+    intro: 'הרובוטים יוצאים מהשער ומתפתלים בסמטאות המבצר עד המגדל המרכזי. בונים מגדלים על החומות ועוצרים אותם.',
+    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית: 25 שדרוגים לכל אחד', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
     play: 'מתחילים', carryOn: (n) => `ממשיכים מגל ${n}`, fresh: 'משחק חדש', best: 'השיא שלך',
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
     sell: 'מכירה', close: 'סגירה', full: 'מלא', upgrades: (n, of) => `${n} מתוך ${of} שדרוגים`,
     pause: 'עצירה', speed: 'מהירות', sound: 'צליל',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
-    won: 'המבצר ניצל!', wonNote: (n) => `ספינת האם הושמדה ונשארו ${n} חיים.`,
-    lost: 'המבצר נפל', lostNote: (n) => `החייזרים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד המשוריינים.`,
+    won: 'המבצר ניצל!', wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`,
+    lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד המשוריינים.`,
     again: 'עוד משחק',
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,
