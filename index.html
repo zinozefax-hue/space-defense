@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24122b">
+  <title>מגיני החלל</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="מגיני החלל">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff6b57" d="M12 21C5 15.500 2.500 12 2.500 8.300A5 5 0 0 1 12 6a5 5 0 0 1 9.500 2.300C21.500 12 19 15.500 12 21z"/></svg><span class="sr">חיים</span><b id="lives"></b></div>
+    <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500" fill="#ffd23f"/><circle cx="12" cy="12" r="5.500" fill="none" stroke="#a8730a" stroke-width="2"/></svg><span class="sr">מטבעות</span><b id="money"></b></div>
+    <div class="stat"><span>גל</span><b id="wave" dir="ltr"></b></div>
+    <div class="tools">
+      <button id="speed" aria-label="מהירות"></button>
+      <button id="sound" aria-label="צליל"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+      <button id="pause" aria-label="עצירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+    </div>
+  </header>
+  <main><canvas id="field"></canvas><div id="toast" role="status"></div></main>
+  <footer>
+    <section id="build">
+      <button id="start"><b id="start-title"></b><small id="start-note"></small></button>
+      <div id="cards"></div>
+    </section>
+    <section id="panel" hidden>
+      <div class="panel-head"><b id="panel-name"></b><small id="panel-count"></small><button id="sell"></button><button id="close">סגירה</button></div>
+      <div id="tracks"></div>
+    </section>
+  </footer>
+  <div id="sheet" role="dialog" aria-modal="true"><div id="sheet-body"></div></div>
+  <script src="js/config.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

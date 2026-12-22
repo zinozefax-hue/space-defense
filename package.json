@@ -1,0 +1,7 @@
+{
+  "name": "space-defense",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tower defense on Mars. No dependencies: open index.html.",
+  "scripts": { "test": "node --test" }
+}

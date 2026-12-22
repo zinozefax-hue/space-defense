@@ -1,0 +1,25 @@
+# Space Defense (מגיני החלל)
+
+A tower defense game for Dad and the family. Dad is not a programmer: answer in simple, warm Hebrew, describe changes
+as what changed in the game, and end with a `**בקיצור:**` line.
+
+- Open `index.html` in a browser to play. No packages and no build step; keep it opening by double-click (plain
+  scripts, no ES modules).
+- `js/config.js` every number and every on-screen word · `js/engine.js` the rules (no screen) · `js/art.js` the artwork · `js/render.js` puts it on screen ·
+  `js/main.js` taps, buttons, clock · `js/sound.js` sounds · `test/` run with `npm test`.
+
+## Dad's rules for the game
+- **One path, always.** One way in, one way out, never a fork or a second exit. A test guards this.
+- **Ground and flying enemies, and every weapon hits both.** A test guards this. Flyers follow the same path.
+- **The setting is deep space**, not the surface of a planet: nebula, stars, a floating metal bridge as the path.
+- Towers: laser, particle cannon (he asked for it instead of the old freeze tower), missiles, tesla coil (instead of the old plasma).
+- **Lots of tower upgrades** (now 5 tracks of 5 levels per tower).
+
+- **It is an app for tablets and phones** (`manifest.webmanifest`, `sw.js`, `icons/`). Installing it needs a web
+  address (https); by double-click it runs as a plain page. A new file must be added to the list in `sw.js`.
+- Rich, detailed graphics: creatures and towers are painted once into small pictures and reused, to stay smooth.
+- The game is saved between waves on the device. A change to the path or the towers' shape needs a new `v` in `save`.
+
+## When changing things
+- After a balance change run `npm test`: a mixed defence must win, a single kind of tower must not.
+- Hebrew, right to left. Must stay readable and tappable on a phone, upright and on its side.
