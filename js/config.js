@@ -40,7 +40,7 @@
       tracks: ['power', 'rate', 'range', 'beam', 'weaken'],
     },
     missile: {
-      name: 'מיסל טאוור', about: 'טילים שצוללים מלמעלה', color: '#cf7a12', cost: 100,
+      name: 'מיסל טאוור', about: 'טילים שממריאים וצוללים', color: '#cf7a12', cost: 100,
       damage: 24, rate: 0.8, range: 2.7, splash: 0.9, speed: 3.6, // speed = how fast a missile flies
       tracks: ['power', 'rate', 'range', 'blast', 'twin'],
     },
@@ -51,7 +51,7 @@
     },
     // Does not shoot. It makes explosive barrels while a wave is running, and the player drags them onto the path.
     barrel: {
-      name: 'Explosive', about: 'חביות נפץ שמניחים בשביל', color: '#b8432f', cost: 90,
+      name: 'חביות נפץ', about: 'מוקשים שמניחים בשביל', color: '#b8432f', cost: 90,
       damage: 80, every: 7, splash: 0.9, store: 3,
       tracks: ['power', 'make', 'blast', 'store', 'fire'],
     },
@@ -118,7 +118,7 @@
   TD.text = {
     title: 'מגיני החלל',
     intro: 'הרובוטים יוצאים מהשער ומתפתלים בסמטאות המבצר עד המגדל המרכזי. בונים מגדלים על החומות ועוצרים אותם.',
-    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל Explosive גוררים חבית נפץ באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
+    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל חביות נפץ גוררים חבית באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
     play: 'מתחילים', carryOn: (n) => `ממשיכים מגל ${n}`, fresh: 'משחק חדש', best: 'השיא שלך',
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,

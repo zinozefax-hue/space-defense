@@ -266,13 +266,15 @@
   }
   function drawShot(c, b, t, g) {
     if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; const w = g.towers.find((o) => Math.abs(o.x - b.x) < 0.4 && Math.abs(o.y - b.y) < 0.4); b.grown = w ? grown(w) : 0; }
-    const dx = b.tx - b.x, dy = b.ty - b.y, left = Math.hypot(dx, dy), k = Math.min(1, left / b.far), z0 = b.air ? 0.8 : 0.35, z1 = WALL + A.HEAD.missile(b.grown), n = volley(b.grown), l = left || 1;
+    // Straight up from the tower first, then over the top and down onto the path.
+    const left = Math.hypot(b.tx - b.x, b.ty - b.y), p = Math.max(b.flown || 0, Math.min(1, 1 - left / b.far)), z0 = b.air ? 0.8 : 0.3, z1 = WALL + A.HEAD.missile(b.grown) - 0.2, n = volley(b.grown), wx = b.tx - b.from[0], wy = b.ty - b.from[1], l = Math.hypot(wx, wy) || 1; b.flown = p;
+    const curve = (q, a, m, o, e) => { const r = 1 - q; return r * r * r * a + 3 * r * r * q * m + 3 * r * q * q * o + q * q * q * e; };
     for (let i = 0; i < n; i++) {
-      const side = i - (n - 1) / 2, at = (x, y, q) => { const arc = Math.sin(q * Math.PI), off = side * (0.1 * q + 0.24 * arc); return P(x - (dy / l) * off, y + (dx / l) * off, z0 + (z1 - z0) * q + arc * (0.45 + (i % 2) * 0.16)); };
-      const [u, v] = at(b.x, b.y, k), q = Math.max(0, k - 0.06), s = (0.06 * b.far) / l, [u2, v2] = at(b.x + dx * s, b.y + dy * s, q);
+      const side = i - (n - 1) / 2, high = 1.5 + (i % 2) * 0.25, at = (q) => { const go = curve(q, 0, 0, 0.45, 1), off = side * (0.12 + 0.24 * Math.sin(q * Math.PI)) * (1 - q * 0.8); return P(b.from[0] + wx * go - (wy / l) * off, b.from[1] + wy * go + (wx / l) * off, curve(q, z1, z1 + high, z1 + high * 0.9, z0)); };
+      const [u, v] = at(p), q = Math.min(p, 0.96), [u1, v1] = at(q), [u2, v2] = at(q + 0.04);
       b.trails = b.trails || []; if (!b.trails[i]) { b.trails[i] = { shot: b, age: 0, points: [[u, v]] }; if (trails.length < 90) trails.push(b.trails[i]); }
       const way = b.trails[i].points, last = way[way.length - 1]; if (Math.hypot(u - last[0], v - last[1]) > 0.1) way.push([u, v]);
-      c.save(); c.translate(u, v); c.rotate(Math.atan2(v2 - v, u2 - u)); if (n > 1) c.scale(0.82, 0.82);
+      c.save(); c.translate(u, v); c.rotate(Math.atan2(v2 - v1, u2 - u1)); if (n > 1) c.scale(0.82, 0.82);
       for (let j = 1; j < 5; j++) oval(c, -0.16 - j * 0.14, Math.sin(t * 30 + j + i) * 0.02, 0.1 - j * 0.014, 0.1 - j * 0.014, j < 2 ? '#ffc845' : `rgba(255,247,240,${0.85 - j * 0.15})`);
       poly(c, [[-0.2, -0.13], [-0.08, 0], [-0.2, 0.13]], '#7f1240', 0); c.fillStyle = '#fff1e6'; c.fillRect(-0.17, -0.06, 0.26, 0.12); c.fillStyle = '#d8b7c4'; c.fillRect(-0.17, 0.01, 0.26, 0.05); poly(c, [[0.09, -0.06], [0.26, 0], [0.09, 0.06]], '#e8483f', 0);
       c.restore();
@@ -360,7 +362,7 @@
   function icon(canvas, kind, type) {
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
-    if (kind === 'tower') { const s = size / (type === 'missile' ? 2.62 : 2.08); c.translate(size / 2, size * (type === 'missile' ? 0.83 : 0.79)); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
+    if (kind === 'tower') { const s = size / (type === 'missile' ? 2.78 : 2.08); c.translate(size / 2, size * (type === 'missile' ? 0.84 : 0.79)); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 

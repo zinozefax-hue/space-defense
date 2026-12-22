@@ -170,9 +170,10 @@
   }
 
   // ---------------------------------------------------------------- towers. rank 0..3 grows with upgrades.
-  // The missile tower is tall and slim, with a rack on top: three missiles lie on it when it is built, and every upgrade adds one.
-  const DECK = 1.34, PILE = DECK + 0.07, LAYER = 0.115, ROW = 6, layersOf = (n) => Math.ceil((3 + n) / ROW);
-  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: (r) => 1.02 + r * 0.05, missile: (n) => PILE + layersOf(n) * LAYER + 0.06, tesla: (r) => 1.36 + r * 0.1, barrel: () => 0.95 }; // where shots leave, in height
+  // The missile tower is tall and slim. On its top the missiles stand ready to launch: three when it is built, and every
+  // upgrade adds one. They stand in rows of 2 to 6, a little smaller when it gets crowded.
+  const DECK = 1.34, rowOf = (n) => Math.ceil(Math.sqrt(3 + n)), tallOf = (n) => 0.62 - rowOf(n) * 0.04;
+  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: (r) => 1.02 + r * 0.05, missile: (n) => DECK + tallOf(n), tesla: (r) => 1.36 + r * 0.1, barrel: () => 0.95 }; // where shots leave, in height
   function flag(c, z, rank, col) {
     if (rank < 2) return; line(c, [P(0.3, -0.3, 0.1), P(0.3, -0.3, z)], 0.028, INK);
     const [x, y] = P(0.3, -0.3, z); poly(c, [[x, y], [x + 0.34, y + 0.09], [x, y + 0.19]], rank === 3 ? GOLD[1] : col, 0);
@@ -195,14 +196,13 @@
       const [u, v] = P(0, 0, z), b = 0.15 + rank * 0.012; prong(-1, 0); prong(0, -1); oval(c, u, v, b, b, '#1f9c68'); oval(c, u - 0.02, v - 0.02, b * 0.8, b * 0.8, '#4fe0a0'); oval(c, u - 0.05, v - 0.05, b * 0.38, b * 0.34, '#effff6'); prong(0, 1); prong(1, 0);
     },
     missile(c, n, color, out = 0) {
-      const rank = n >= 25 ? 3 : n >= 13 ? 2 : n >= 5 ? 1 : 0, layers = layersOf(n), high = PILE + layers * LAYER + 0.05, count = Math.max(0, 3 + n - out), trim = rank === 3 ? GOLD : DARK;
-      flag(c, high + 0.32, rank, RED[0]); block(c, 0, 0, 0.36, 0, 0.12, PALE); block(c, 0, 0, 0.25, 0.12, 0.3, STONE); block(c, 0, 0, 0.185, 0.3, DECK - 0.1, STONE);
+      const rank = n >= 25 ? 3 : n >= 13 ? 2 : n >= 5 ? 1 : 0, row = rowOf(n), tall = tallOf(n), gap = 0.66 / row, count = Math.max(0, 3 + n - out);
+      flag(c, DECK + tall + 0.32, rank, RED[0]); block(c, 0, 0, 0.36, 0, 0.12, PALE); block(c, 0, 0, 0.25, 0.12, 0.3, STONE); block(c, 0, 0, 0.185, 0.3, DECK - 0.1, STONE);
       windowOn(c, 'l', 0, 0, 0.25, 0.13, 0.07, 0.15, DARK[2]); windowOn(c, 'l', 0, 0, 0.185, 0.86, 0.045, 0.2, '#ffd978'); windowOn(c, 'r', 0, 0, 0.185, 0.62, 0.045, 0.2, DARK[2]);
       for (const z of [0.52, 1.08]) block(c, 0, 0, 0.2, z, z + 0.055, [null, ...(rank ? GOLD.slice(1) : RED.slice(1))]);
-      block(c, 0, 0, 0.27, DECK - 0.1, DECK - 0.04, PALE); block(c, 0, 0, 0.38, DECK - 0.04, DECK + 0.02, rank ? GOLD : DARK); const post = (x, y) => box(c, x - 0.03, y - 0.025, x + 0.03, y + 0.025, DECK + 0.02, high, trim);
-      post(-0.24, -0.37); post(0.12, -0.37);
-      for (let i = 0; i < count; i++) { const row = Math.floor(i / ROW), here = Math.min(ROW, 3 + n - row * ROW), y = row === 0 && n < 3 ? ((i % ROW) - (here - 1) / 2) * 0.14 : ((i % ROW) - 2.5) * 0.115; lying(c, y, PILE + row * LAYER + 0.03); }
-      post(-0.24, 0.37); post(0.12, 0.37);
+      block(c, 0, 0, 0.27, DECK - 0.1, DECK - 0.04, PALE); block(c, 0, 0, 0.38, DECK - 0.04, DECK + 0.02, rank ? GOLD : DARK);
+      const spots = Array.from({ length: 3 + n }, (_, i) => [(i % row) - (row - 1) / 2, Math.floor(i / row) - (Math.ceil((3 + n) / row) - 1) / 2]);
+      spots.slice(0, count).sort((a, b) => a[0] + a[1] - b[0] - b[1]).forEach(([x, y]) => standing(c, x * gap, y * gap, DECK + 0.02, Math.min(0.085, gap * 0.36), tall));
     },
     tesla(c, rank) {
       const h = 1.0 + rank * 0.1; flag(c, h + 0.4, rank, '#7a4fc9'); block(c, 0, 0, 0.36, 0, 0.12, PALE); block(c, 0, 0, 0.26, 0.12, 0.42, STONE); windowOn(c, 'l', 0, 0, 0.26, 0.14, 0.07, 0.2, DARK[2]); block(c, 0, 0, 0.31, 0.42, 0.49, rank ? GOLD : PALE);
@@ -211,12 +211,11 @@
       const [x, y] = P(0, 0, h + 0.2); oval(c, x, y, 0.18, 0.18, '#6a3fb8'); oval(c, x - 0.03, y - 0.03, 0.145, 0.145, '#9a72e6'); oval(c, x - 0.07, y - 0.07, 0.06, 0.05, '#eadcff');
     },
   };
-  // One missile lying on its side, nose towards +x
-  function lying(c, y, z) {
-    const at = (x, up) => { const p = P(x, y, z); return [p[0] - up * 0.46, p[1] + up * 0.89]; }, r = 0.072, slab = (x0, x1, a, b, col) => poly(c, [at(x0, a), at(x1, a), at(x1, b), at(x0, b)], col, 0.006);
-    poly(c, [at(-0.36, -r * 1.9), at(-0.2, -r), at(-0.2, r), at(-0.36, r * 1.9)], '#7f1240', 0.006); const [tx, ty] = at(-0.34, 0); oval(c, tx, ty, r, r, '#4c2f57');
-    slab(-0.34, 0.2, -r, r, '#e6c9d2'); slab(-0.34, 0.2, -r, r * 0.25, '#fffaf4'); slab(-0.1, -0.02, -r, r, '#efb23c');
-    poly(c, [at(0.2, -r), at(0.31, -r * 0.62), at(0.4, 0), at(0.31, r * 0.62), at(0.2, r)], '#b02c40', 0.006); poly(c, [at(0.2, -r), at(0.31, -r * 0.62), at(0.4, 0), at(0.2, r * 0.25)], '#f0564d', 0);
+  // One missile standing on its tail, nose to the sky
+  function standing(c, x, y, z, r, h) {
+    const [u, v] = P(x, y, z), w = r * Math.SQRT2; for (const k of [-1, 1]) poly(c, [[u + k * w * 0.7, v - h * 0.36], [u + k * w * 1.75, v + w * 0.12], [u + k * w * 0.7, v]], k < 0 ? '#a83c5c' : '#7f1240', 0.006);
+    drum(c, x, y, r * 0.7, z, z + h * 0.1, DARK); drum(c, x, y, r, z + h * 0.08, z + h * 0.66, ['#fffaf4', '#fffaf4', '#d9b9c6']); drum(c, x, y, r * 1.04, z + h * 0.4, z + h * 0.49, [null, '#efb23c', '#bd7d25']);
+    cone(c, x, y, r, z + h * 0.66, h * 0.34, [null, '#f0564d', '#b02c40']);
   }
   // The barrel works: a small factory, with the finished barrels standing in front of it
   const KEGS = [[0.29, 0.29], [0.05, 0.29], [0.29, 0.05], [-0.19, 0.29], [0.29, -0.19], [0.29, 0.29, 0.2], [0.05, 0.29, 0.2], [0.29, 0.05, 0.2]]; // the last three stand on top of others

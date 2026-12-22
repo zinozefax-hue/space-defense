@@ -27,7 +27,7 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - After a balance change run `npm test`: a mixed defence must win, a single kind of tower must not.
 - Hebrew, right to left. Must stay readable and tappable on a phone, upright and on its side.
 - A destroyed robot falls apart into its own parts (`takeApart` in `creatures.js`, falling and bouncing in `render.js`); a hurt one drops a part now and then.
-- The missile tower is called "מיסל טאוור" and is tall and slim, with the missiles up on top; they dive from there and their smoke shows the whole way. It starts with three missiles at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.
+- The missile tower is called "מיסל טאוור" and is tall and slim, with the missiles standing upright on top (never lying); they launch straight up, turn over and dive onto the path, and their smoke shows the whole way. It starts with three missiles at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.
 - Upgrades open in a ring around the tower on the map (`#ring`), never in a menu below; the map slides to make room. Birds fly only behind the fortress. No vehicles: the heavy enemy is a walking robot with a drill and a claw.
 - The installed game checks for a newer version when it opens or comes back to the screen, and loads it only when no wave is running. The opening screen shows the version time.
 - Everything that is not play (pause, save, sound, how to play, restart, save and leave) lives in the three-dots menu; only the speed button stays beside it. The menu stops the clock.
