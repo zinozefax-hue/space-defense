@@ -10,7 +10,7 @@
   const SIZE = 1.5; // creature size on screen against its size in the rules
 
   const view = { hw: 32, x: 0, y: 0, w: 0, h: 0, ratio: 1, fit: 32 };
-  let sky = null, fort = null, bakedAt = 0, movedAt = -9, pictures = new Map();
+  let sky = null, fort = null, bakedAt = 0, movedAt = -9, pictures = new Map(), used = 0;
   // The part of the world the fortress picture covers, cliffs included.
   const U = { x0: -map.rows - 0.3, x1: map.cols + 0.3, y0: -1.6, y1: (map.cols + map.rows) * K + 4.2 };
 
@@ -33,7 +33,7 @@
     bake();
   }
   function bake() {
-    pictures = new Map(); bakedAt = view.hw;
+    pictures = new Map(); used = 0; bakedAt = view.hw;
     const s = Math.min(view.hw * view.ratio, 3400 / (U.x1 - U.x0));
     fort = document.createElement('canvas'); fort.width = Math.ceil((U.x1 - U.x0) * s); fort.height = Math.ceil((U.y1 - U.y0) * s);
     const c = fort.getContext('2d'); c.scale(s, s); c.translate(-U.x0, -U.y0); A.fortress(c, map, TD.engine.pathCells);
@@ -55,7 +55,7 @@
   // Towers are tall: a tap on the roof counts too.
   function towerAt(g, sx, sy) {
     const a = (sx - view.x) / view.hw, b = (sy - view.y) / view.hw;
-    return g.towers.filter((t) => { const [x, y] = P(t.x, t.y, WALL); return Math.abs(a - x) < 0.48 && b < y + 0.3 && b > y - A.HEAD[t.type](0) * Z; }).sort((p, q) => q.x + q.y - p.x - p.y)[0];
+    return g.towers.filter((t) => { const [x, y] = P(t.x, t.y, WALL); return Math.abs(a - x) < 0.48 && b < y + 0.3 && b > y - A.HEAD[t.type](grown(t)) * Z; }).sort((p, q) => q.x + q.y - p.x - p.y)[0];
   }
 
   // ---- ready-made pictures; box = [left, top, right, bottom] in cells
@@ -67,7 +67,7 @@
     else {
       const s = bakedAt * view.ratio; p = document.createElement('canvas'); p.width = Math.ceil((box[2] - box[0]) * s) + 1; p.height = Math.ceil((box[3] - box[1]) * s) + 1;
       const c = p.getContext('2d'); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); p.span = [p.width / s, p.height / s]; pictures.set(key, p);
-      let used = 0; for (const q of pictures.values()) used += q.width * q.height;
+      used += p.width * p.height;
       for (const [k, q] of pictures) { if (used <= ROOM || q === p) break; used -= q.width * q.height; q.width = q.height = 0; pictures.delete(k); }
     }
     return p;
@@ -76,6 +76,9 @@
   const ring = (c, x, y, r, col, w) => { c.beginPath(); c.ellipse(x, y, Math.max(0, r), Math.max(0, r * K), 0, 0, TAU); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
 
   const rankOf = (upgrades) => (upgrades >= 25 ? 3 : upgrades >= 13 ? 2 : upgrades >= 5 ? 1 : 0);
+  // How grown a tower looks: missiles count every upgrade, the others go up in four steps.
+  const grown = (w) => { const n = TD.engine.upgradesOf(w); return w.type === 'missile' ? n : rankOf(n); };
+  const volley = (n) => 1 + Math.floor(n / 6); // rockets in the air for one shot
   const aims = new WeakMap(), headings = new WeakMap(), kicks = new Map();
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   const TOWER = [-0.85, -2.6, 0.95, 0.7];
@@ -83,7 +86,7 @@
   function drawTower(c, type, x, y, rank, angle, kick, t) {
     const [u, v] = P(x, y, WALL), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
-    const paint = () => stamp(c, `${type}${rank}`, TOWER, (k) => A.towers[type](k, rank, color));
+    const out = type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
     if (type === 'particle') {
       const away = Math.cos(angle) + Math.sin(angle) < 0, back = Math.max(0, 1 - kick / 0.16) * 0.08; // pointing away: the barrel goes behind the dome
       if (!away) paint(); c.save(); const [bx, by] = P(-Math.cos(angle) * back, -Math.sin(angle) * back); c.translate(bx, by); A.barrel(c, angle, rank); c.restore(); if (away) paint();
@@ -105,6 +108,7 @@
     c.restore();
     if (e.weak > 0) for (let i = 0; i < 4; i++) { const a = t * 5 + i * 1.57, x = u + Math.cos(a) * r * 1.05, y = v - r * 0.8 + Math.sin(a) * r * 0.45; poly(c, [[x, y - 0.08], [x + 0.06, y], [x, y + 0.08], [x - 0.06, y]], '#1f9c68', 0); }
     if (e.burn > 0 && e.burnLeft > 0) for (let i = 0; i < 4; i++) { const k = (t * 2 + i / 4) % 1, q = r * 0.34 * (1 - k), x = u + Math.sin(i * 2.4 + t * 4) * r * 0.6, y = v - r * 0.5 - k * r * 1.5; poly(c, [[x, y - q * 1.7], [x + q, y], [x, y + q * 0.8], [x - q, y]], i % 2 ? '#ffc845' : '#f2643d', 0); }
+    chip(e, kind, r, heading);
     if (e.hp < e.maxHp) {
       const k = Math.max(0, e.hp / e.maxHp), w = Math.max(0.6, r * 1.25), h = Math.max(0.085, 3  / view.hw), y = v - art.top * r - 0.22;
       c.fillStyle = INK; c.fillRect(u - w / 2 - 0.03, y - 0.03, w + 0.06, h + 0.06); c.fillStyle = k > 0.5 ? '#ff5f86' : k > 0.25 ? '#ffb545' : '#fff1e6'; c.fillRect(u - w / 2, y, w * k, h);
@@ -120,7 +124,42 @@
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
   const LIFE = { laser: 0.11, particle: 0.34, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, leak: 0.7 };
-  function clearEffects() { effects = []; bits = []; stains = []; }
+  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; }
+
+  // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
+  const PARTS = A.robotParts, health = new WeakMap(), MOST = 120;
+  let wreck = [];
+  function throwPiece(p, type, e, kind, r, yaw, force) {
+    const s = r * PARTS.S, co = Math.cos(yaw), si = Math.sin(yaw), ox = p.at[0] * co - p.at[1] * si, oy = p.at[0] * si + p.at[1] * co, a = Math.atan2(oy, ox) + (Math.random() - 0.5) * 1.6, v = (0.5 + Math.random() * 0.9) * force * (kind.boss ? 1.5 : 1);
+    wreck.push({ p, type, r, yaw, x: e.x + ox * s, y: e.y + oy * s, z: (kind.air ? LIFT / Z : 0) + (p.at[2] * PARTS.UP * s) / Z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (1.3 + Math.random() * 1.6) * force * (kind.boss ? 1.3 : 1), turn: 0, spin: (5 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1), rest: 0, stay: 0.7 + Math.random() * 0.8, still: false });
+    if (wreck.length > MOST) wreck.shift();
+  }
+  // A robot that is hurt but standing drops a part every time it loses another chunk of its strength.
+  function chip(e, kind, r, yaw) {
+    const step = e.maxHp / (kind.boss ? 16 : 3), parts = (hp) => Math.ceil(hp / step - 1e-6), now = parts(e.hp), before = health.get(e) ?? parts(e.maxHp); health.set(e, now);
+    if (now < before && e.hp > 0) { const small = A.creatures[e.type].pieces.slice(-5); throwPiece(small[Math.floor(Math.random() * small.length)], e.type, e, kind, r, yaw, 0.9); }
+  }
+  const FALLS = -9; // off the front edge there is only mist
+  function floorAt(x, y) { const a = Math.round(x), b = Math.round(y); return a < 0 || b < 0 ? 9 : a >= map.cols || b >= map.rows ? FALLS : height(a, b); }
+  function movePieces(dt) {
+    for (const w of wreck) {
+      if (w.still) { w.rest += dt; continue; }
+      const nx = w.x + w.vx * dt, ny = w.y + w.vy * dt, low = w.p.size * w.r * PARTS.S * 0.45;
+      if (floorAt(nx, ny) > w.z + 0.04) { w.vx *= -0.4; w.vy *= -0.4; } else { w.x = nx; w.y = ny; } // knocks against a wall
+      w.vz -= 7 * dt; w.z += w.vz * dt; w.turn += w.spin * dt;
+      const floor = floorAt(w.x, w.y) + low;
+      if (w.z < floor && floor > FALLS / 2) { w.z = floor; if (w.vz > -0.9) w.still = true; w.vz *= -0.38; w.vx *= 0.55; w.vy *= 0.55; w.spin *= 0.5; }
+    }
+    wreck = wreck.filter((w) => w.rest < w.stay + 0.35 && w.z > -4);
+  }
+  // Pieces are pictures too: four ways to face, and STEPS moments of one tumble around the piece's own axis.
+  const STEPS = 14;
+  function drawPiece(c, w) {
+    const { p, r } = w, k = Math.min(1, (w.stay + 0.35 - w.rest) / 0.35), yaw = ((Math.round(w.yaw / (TAU / 4)) % 4) + 4) % 4, step = ((Math.round((w.turn / TAU) * STEPS) % STEPS) + STEPS) % STEPS, half = p.size * r * PARTS.UP + 0.02;
+    c.save(); c.translate(...P(w.x, w.y, w.z)); c.scale(k, k);
+    stamp(c, `${w.type}-${p.id}/${yaw}/${step}`, [-half, -half, half, half], (q) => { q.scale(r, r); PARTS.paint(q, p.faces, PARTS.tumbling((yaw * TAU) / 4, p.axis, (step / STEPS) * TAU)); });
+    c.restore();
+  }
   function burst(x, y, n, colors, speed, size) { for (let i = 0; i < n && bits.length < 240; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 1.1, age: 0, life: 0.35 + Math.random() * 0.45, size: size * (0.5 + Math.random()), color: colors[i % colors.length], spin: Math.random() * 6 }); } }
   const bodyAt = (p) => { const [u, v] = P(p.x, p.y); return [u, v - (p.air ? LIFT + 0.35 : 0.45)]; };
   function addEffect(e) {
@@ -131,7 +170,12 @@
     if (e.type === 'upgrade') effects = effects.filter((o) => o.type !== 'upgrade' || o.u !== u || o.v !== v);
     effects.push({ ...e, u, v, age: 0, life: LIFE[e.type] });
     if (e.type === 'boom') { burst(u, v, 9, ['#ffc845', '#f2643d', '#fff1e6'], 2.4, 0.12); if (!e.air) stains.push({ u, v: v + 0.45, r: e.size * 0.75, age: 0, life: 5, color: '#6b3a70' }); }
-    if (e.type === 'kill') { const goo = A.creatures[e.enemy].goo; burst(u, v, Math.round(6 + kind.size * 22), [goo, '#ffd1dc', goo], 1.7 + kind.size * 2, 0.08 + kind.size * 0.14); if (kind.boss) effects.push({ type: 'boom', size: 2, u, v, age: 0, life: 0.9 }); }
+    if (e.type === 'kill') {
+      const r = kind.size * SIZE, scrap = A.creatures[e.enemy], all = scrap.pieces;
+      effects.push({ type: 'boom', size: kind.boss ? 2 : kind.size * 1.1, u, v, age: 0, life: kind.boss ? 0.9 : 0.26 });
+      burst(u, v, Math.round(4 + kind.size * 10), ['#ffc845', '#fff1e6', scrap.goo], 1.7 + kind.size * 2, 0.06 + kind.size * 0.06);
+      for (const p of kind.splitInto ? all.slice(-6) : all) throwPiece(p, e.enemy, e, kind, r, Math.atan2(e.dy || 0, e.dx || 1), 1); // the stack loses only bits: its three robots walk on
+    }
     if (e.type === 'build' || e.type === 'upgrade') burst(u, v - 0.3, 10, [GOLD[0], '#fff7f0', GOLD[1]], 1.6, 0.1);
     if (stains.length > 30) stains.shift();
   }
@@ -156,15 +200,18 @@
     return texts;
   }
 
-  function drawShot(c, b, t) {
-    // the rocket leaves the top of its pagoda, climbs a little and comes down on its target
-    if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; }
-    const left = Math.hypot(b.tx - b.x, b.ty - b.y), k = Math.min(1, left / b.far), z0 = b.air ? 0.8 : 0.35, at = (x, y, q) => P(x, y, z0 + (WALL + 1.1 - z0) * q + Math.sin(q * Math.PI) * 0.5);
-    const [u, v] = at(b.x, b.y, k), q = Math.max(0, k - 0.06), s = 0.06 * b.far / (left || 1), [u2, v2] = at(b.x + (b.tx - b.x) * s, b.y + (b.ty - b.y) * s, q), a = Math.atan2(v2 - v, u2 - u);
-    c.save(); c.translate(u, v); c.rotate(a);
-    for (let i = 1; i < 5; i++) oval(c, -0.16 - i * 0.14, Math.sin(t * 30 + i) * 0.02, 0.1 - i * 0.014, 0.1 - i * 0.014, i < 2 ? '#ffc845' : `rgba(255,247,240,${0.85 - i * 0.15})`);
-    poly(c, [[-0.2, -0.13], [-0.08, 0], [-0.2, 0.13]], '#7f1240', 0); c.fillStyle = '#fff1e6'; c.fillRect(-0.17, -0.06, 0.26, 0.12); c.fillStyle = '#d8b7c4'; c.fillRect(-0.17, 0.01, 0.26, 0.05); poly(c, [[0.09, -0.06], [0.26, 0], [0.09, 0.06]], '#e8483f', 0);
-    c.restore();
+  // Rockets leave the rack, fan out and come down together on their target. The more upgrades, the more of them.
+  function drawShot(c, b, t, g) {
+    if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; const w = g.towers.find((o) => Math.abs(o.x - b.x) < 0.4 && Math.abs(o.y - b.y) < 0.4); b.grown = w ? grown(w) : 0; }
+    const dx = b.tx - b.x, dy = b.ty - b.y, left = Math.hypot(dx, dy), k = Math.min(1, left / b.far), z0 = b.air ? 0.8 : 0.35, z1 = WALL + A.HEAD.missile(b.grown), n = volley(b.grown), l = left || 1;
+    for (let i = 0; i < n; i++) {
+      const side = i - (n - 1) / 2, at = (x, y, q) => { const arc = Math.sin(q * Math.PI), off = side * (0.1 * q + 0.24 * arc); return P(x - (dy / l) * off, y + (dx / l) * off, z0 + (z1 - z0) * q + arc * (0.5 + (i % 2) * 0.16)); };
+      const [u, v] = at(b.x, b.y, k), q = Math.max(0, k - 0.06), s = (0.06 * b.far) / l, [u2, v2] = at(b.x + dx * s, b.y + dy * s, q);
+      c.save(); c.translate(u, v); c.rotate(Math.atan2(v2 - v, u2 - u)); if (n > 1) c.scale(0.82, 0.82);
+      for (let j = 1; j < 5; j++) oval(c, -0.16 - j * 0.14, Math.sin(t * 30 + j + i) * 0.02, 0.1 - j * 0.014, 0.1 - j * 0.014, j < 2 ? '#ffc845' : `rgba(255,247,240,${0.85 - j * 0.15})`);
+      poly(c, [[-0.2, -0.13], [-0.08, 0], [-0.2, 0.13]], '#7f1240', 0); c.fillStyle = '#fff1e6'; c.fillRect(-0.17, -0.06, 0.26, 0.12); c.fillStyle = '#d8b7c4'; c.fillRect(-0.17, 0.01, 0.26, 0.05); poly(c, [[0.09, -0.06], [0.26, 0], [0.09, 0.06]], '#e8483f', 0);
+      c.restore();
+    }
   }
 
   function drawRange(c, x, y, range, color) {
@@ -207,11 +254,12 @@
     for (const w of g.towers) list.push([w.x + w.y, () => {
       const key = `${w.x},${w.y}`, kick = (kicks.get(key) ?? 9) + dt; kicks.set(key, kick);
       const goal = Math.atan2(w.aim.y - w.y, w.aim.x - w.x), angle = turnTo(aims.get(w) ?? goal, goal, Math.min(1, dt * 16)); aims.set(w, angle);
-      drawTower(c, w.type, w.x, w.y, rankOf(E.upgradesOf(w)), angle, kick, t);
+      drawTower(c, w.type, w.x, w.y, grown(w), angle, kick, t);
     }]);
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
+    movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
-    for (const b of g.shots) drawShot(c, b, t);
+    for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 0.6, 9, 0); c.globalAlpha = 1; }
 

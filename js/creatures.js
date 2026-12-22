@@ -17,9 +17,11 @@
   }
 
   // ---- solids: each adds faces to the list m
-  const face = (m, p, cols, two) => m.push({ p, cols, two });
+  const part = (m) => { m.part = (m.part || 0) + 1; }; // every solid is a part of its own; flat faces belong to the solid before them
+  const face = (m, p, cols, two) => m.push({ p, cols, two, part: m.part || 0 });
   // The solid between two rings of points; every face is turned outwards by itself.
   function prism(m, A, B, cols, caps = cols) {
+    part(m);
     const all = [...A, ...B], mid = [0, 1, 2].map((q) => all.reduce((s, v) => s + v[q], 0) / all.length);
     const add = (p, col) => {
       const [a, b] = p, d = p[p.length - 1], n = [(b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]), (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]), (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])];
@@ -35,11 +37,13 @@
   }
   const outline = (pts, y) => pts.map(([x, z]) => [x, y, z]); // a side view, cut at depth y
   function egg(m, [x, y, z], [rx, ry, rz], cols, { n = 8, k = 5, from = -1, to = 1 } = {}) {
+    part(m);
     const a0 = Math.asin(from), a1 = Math.asin(to), at = (i, j) => { const a = a0 + ((a1 - a0) * j) / k, b = (i / n) * TAU; return [x + Math.cos(b) * Math.cos(a) * rx, y + Math.sin(b) * Math.cos(a) * ry, z + Math.sin(a) * rz]; };
     for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) { const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]; face(m, to === 1 && j === k - 1 ? q.slice(0, 3) : from === -1 && j === 0 ? [q[0], q[2], q[3]] : q, cols); }
   }
   // A tube from a to b, thick ra at one end and rb at the other. rb = 0 makes a spike.
   function limb(m, a, b, ra, rb, cols, n = 6) {
+    part(m);
     const d = [0, 1, 2].map((i) => b[i] - a[i]), l = Math.hypot(...d) || 1, w = d.map((v) => v / l), h = Math.abs(w[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
     let u = [w[1] * h[2] - w[2] * h[1], w[2] * h[0] - w[0] * h[2], w[0] * h[1] - w[1] * h[0]]; const ul = Math.hypot(...u); u = u.map((v) => v / ul);
     const v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], ring = (c, r) => Array.from({ length: n }, (_, i) => { const t = (i / n) * TAU; return [0, 1, 2].map((q) => c[q] + (u[q] * Math.cos(t) + v[q] * Math.sin(t)) * r); }), A = ring(a, ra), B = ring(b, rb);
@@ -65,8 +69,9 @@
   }
   // Another model inside this one: smaller, turned and moved up
   function place(m, build, p, s, dx, dz, yaw) {
-    const part = [], co = Math.cos(yaw) * s, si = Math.sin(yaw) * s; build(part, p);
-    for (const f of part) m.push({ ...f, up: (f.up || 0) * s, p: f.p.map(([x, y, z]) => [x * co - y * si + dx, x * si + y * co, z * s + dz]) });
+    const inner = [], co = Math.cos(yaw) * s, si = Math.sin(yaw) * s, first = (m.part || 0) + 1; build(inner, p);
+    for (const f of inner) m.push({ ...f, part: f.part + first, up: (f.up || 0) * s, p: f.p.map(([x, y, z]) => [x * co - y * si + dx, x * si + y * co, z * s + dz]) });
+    m.part = first + (inner.part || 0);
   }
   const crown = (m, [x, y, z], r, n = 6) => { limb(m, [x, y, z], [x, y, z + r * 0.45], r, r * 1.08, GOLD, 8); for (let i = 0; i < n; i++) { const a = (i / n) * TAU, u = x + Math.cos(a) * r * 0.9, v = y + Math.sin(a) * r * 0.9; limb(m, [u, v, z + r * 0.4], [u + Math.cos(a) * r * 0.2, v + Math.sin(a) * r * 0.2, z + r * 1.4], r * 0.3, 0, GOLD, 4); } };
   const flame = (m, [x, y, z], [dx, dy, dz], r, p) => { const l = 1 + Math.sin(p * 3) * 0.3; limb(m, [x, y, z], [x + dx * l, y + dy * l, z + dz * l], r, 0, FIRE, 6); limb(m, [x, y, z], [x + dx * l * 0.5, y + dy * l * 0.5, z + dz * l * 0.5], r * 0.6, 0, WHITE, 5); };
@@ -161,25 +166,40 @@
     for (const a of [0.6, -0.6, 2.5, -2.5]) { const x = Math.cos(a) * 1.02, y = Math.sin(a) * 1.02; limb(m, [x, y, 0.56], [x, y, 0.34], 0.2, 0.25, NIGHT, 8); flame(m, [x, y, 0.34], [0, 0, -0.42], 0.19, p + a); }
   }
 
-  // Draws a model walking towards `angle` on the ground. Far faces first, faces turned away are skipped.
-  function paint(c, build, p, angle) {
-    const m = []; build(m, p);
-    const co = Math.cos(angle), si = Math.sin(angle), out = [];
-    for (const f of m) {
-      const q = f.p.map(([x, y, z]) => [x * co - y * si, x * si + y * co, z]), [a, b] = [q[0], q[1]], d = q[q.length - 1];
+  // Paints faces after `turn` has moved each point. Far faces first, faces turned away are skipped.
+  function paint(c, faces, turn) {
+    const out = [];
+    for (const f of faces) {
+      const q = f.p.map(turn), [a, b] = q, d = q[q.length - 1];
       let n = [(b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]), (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]), (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])];
       const l = Math.hypot(...n) || 1; n = n.map((v) => v / l);
       if ((n[0] + n[1]) * 0.604 + n[2] * K < 0) { if (!f.two) continue; n = n.map((v) => -v); }
       let far = 0; for (const v of q) far += (v[0] + v[1]) * 0.604 + v[2] * K;
       far = far / q.length + (f.up || 0);
-      out.push([far, q, tone(f.cols, 0.42 + 0.58 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]))]);
+      out.push([far, q.map(([x, y, z]) => [(x - y) * S, ((x + y) * K - z * UP) * S]), tone(f.cols, 0.42 + 0.58 * (n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]))]);
     }
     out.sort((a, b) => a[0] - b[0]); c.lineWidth = 0.012; c.lineJoin = 'round';
-    for (const [, q, col] of out) { c.beginPath(); for (const [x, y, z] of q) c.lineTo((x - y) * S, ((x + y) * K - z * UP) * S); c.closePath(); c.fillStyle = c.strokeStyle = col; c.fill(); c.stroke(); }
+    for (const [, q, col] of out) { c.beginPath(); for (const [x, y] of q) c.lineTo(x, y); c.closePath(); c.fillStyle = c.strokeStyle = col; c.fill(); c.stroke(); }
   }
-  const robot = (build, scrap, tall) => ({ goo: scrap, top: tall * UP * S, draw: (c, p, angle) => paint(c, build, p, angle) }); // scrap = the colour of the pieces when it blows up
+  const facing = (angle) => { const co = Math.cos(angle), si = Math.sin(angle); return ([x, y, z]) => [x * co - y * si, x * si + y * co, z]; };
+  // Tumbling: first facing `yaw`, then turned by `a` around the axis [ax, ay, az]
+  function tumbling(yaw, [ax, ay, az], a) {
+    const first = facing(yaw), co = Math.cos(a), si = Math.sin(a), k = 1 - co;
+    return (v) => { const [x, y, z] = first(v), d = (ax * x + ay * y + az * z) * k; return [x * co + (ay * z - az * y) * si + ax * d, y * co + (az * x - ax * z) * si + ay * d, z * co + (ax * y - ay * x) * si + az * d]; };
+  }
+  // Takes a model apart into at most `most` pieces, biggest first. Small parts stay on the big piece nearest to them.
+  function takeApart(build, most) {
+    const m = [], parts = new Map(); build(m, 0.9);
+    for (const f of m) { if (!parts.has(f.part)) parts.set(f.part, []); parts.get(f.part).push(f); }
+    const measure = (faces) => { const pts = faces.flatMap((q) => q.p), lo = [0, 1, 2].map((q) => Math.min(...pts.map((v) => v[q]))), hi = [0, 1, 2].map((q) => Math.max(...pts.map((v) => v[q]))); return { faces, at: lo.map((v, q) => (v + hi[q]) / 2), size: Math.hypot(...lo.map((v, q) => hi[q] - v)) / 2 }; };
+    const all = [...parts.values()].map(measure).sort((a, b) => b.size - a.size), big = all.slice(0, most), far = (a, b) => Math.hypot(...a.at.map((v, q) => v - b.at[q]));
+    for (const small of all.slice(most)) { const home = big.reduce((a, b) => (far(small, b) < far(small, a) ? b : a)); (home.extra ??= []).push(...small.faces); }
+    return big.map((b, id) => { const { faces, at, size } = measure([...b.faces, ...(b.extra || [])]); const t = id * 2.4, h = Math.sin(id * 1.7) * 0.4; return { id, at, size, axis: [Math.cos(t) * Math.sqrt(1 - h * h), Math.sin(t) * Math.sqrt(1 - h * h), h], faces: faces.map((q) => ({ ...q, p: q.p.map((v) => v.map((n, i) => n - at[i])) })) }; });
+  }
+  const robot = (build, scrap, tall, most = 9) => { let pieces; return { goo: scrap, top: tall * UP * S, draw: (c, p, angle) => { const m = []; build(m, p); paint(c, m, facing(angle)); }, get pieces() { return (pieces ??= takeApart(build, most)); } }; }; // scrap = the colour of the small splinters
   TD.art.creatures = {
-    grunt: robot(soldier, PINK[0], 2.6), scout: robot(racer, CORAL[0], 2.25), tank: robot(tracks, PLUM[2], 2), crusher: robot(giant, CRIM[0], 2.8),
-    blob: robot(stack, ROSE[0], 3.15), mini: robot(cube, ROSE[0], 1.95), drone: robot(copter, CRIM[2], 1.45), manta: robot(jet, ROSE[0], 1.65), mothership: robot(factory, CRIM[2], 2.4),
+    grunt: robot(soldier, PINK[0], 2.6), scout: robot(racer, CORAL[0], 2.25), tank: robot(tracks, PLUM[2], 2), crusher: robot(giant, CRIM[0], 2.8, 20),
+    blob: robot(stack, ROSE[0], 3.15, 14), mini: robot(cube, ROSE[0], 1.95, 6), drone: robot(copter, CRIM[2], 1.45), manta: robot(jet, ROSE[0], 1.65), mothership: robot(factory, CRIM[2], 2.4, 20),
   };
+  TD.art.robotParts = { paint, tumbling, S, UP };
 })();

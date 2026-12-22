@@ -26,3 +26,5 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 ## When changing things
 - After a balance change run `npm test`: a mixed defence must win, a single kind of tower must not.
 - Hebrew, right to left. Must stay readable and tappable on a phone, upright and on its side.
+- A destroyed robot falls apart into its own parts (`takeApart` in `creatures.js`, falling and bouncing in `render.js`); a hurt one drops a part now and then.
+- The missile tower is a rack of missiles lying down: three at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.

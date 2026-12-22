@@ -170,7 +170,9 @@
   }
 
   // ---------------------------------------------------------------- towers. rank 0..3 grows with upgrades.
-  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: () => 0.66, missile: (r) => 1.0 + r * 0.14, tesla: (r) => 1.36 + r * 0.1 }; // where shots leave, in height
+  // The missile tower is a rack: three missiles lie on it when it is built, and every upgrade adds one.
+  const PILE = 0.4, ROW = 5, layersOf = (n) => Math.ceil((3 + n) / ROW);
+  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: () => 0.66, missile: (n) => PILE + layersOf(n) * 0.13 + 0.06, tesla: (r) => 1.36 + r * 0.1 }; // where shots leave, in height
   function flag(c, z, rank, col) {
     if (rank < 2) return; line(c, [P(0.3, -0.3, 0.1), P(0.3, -0.3, z)], 0.028, INK);
     const [x, y] = P(0.3, -0.3, z); poly(c, [[x, y], [x + 0.34, y + 0.09], [x, y + 0.19]], rank === 3 ? GOLD[1] : col, 0);
@@ -189,11 +191,13 @@
       if (rank) drum(c, 0, 0, 0.28, 0.3, 0.36, GOLD); drum(c, 0, 0, 0.31, 0.46, 0.54, PALE);
       const [x, y] = P(0, 0, 0.56), r = 0.31; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI); c.fillStyle = '#4fbd8a'; c.fill(); c.save(); c.clip(); c.fillStyle = '#2a8a62'; c.fillRect(x + r * 0.12, y - r, r, r * 2); c.restore(); oval(c, x - 0.11, y - 0.17, 0.07, 0.05, '#a8ecc6', -0.5);
     },
-    missile(c, rank) {
-      const floors = 2 + (rank > 1 ? 1 : 0); flag(c, 1.6, rank, RED[0]); block(c, 0, 0, 0.36, 0, 0.12, PALE);
-      for (let i = 0; i < floors; i++) { const z = 0.12 + i * 0.36, r = 0.27 - i * 0.05; block(c, 0, 0, r, z, z + 0.24, i ? DARK : STONE); windowOn(c, 'l', 0, 0, r, z + 0.02, 0.06, 0.17, i ? '#ffd978' : DARK[2]); windowOn(c, 'r', 0, 0, r, z + 0.02, 0.06, 0.17, i ? '#efb23c' : DARK[2]); block(c, 0, 0, r + 0.13, z + 0.24, z + 0.27, rank ? GOLD : BROWN); roof(c, 0, 0, r + 0.13, z + 0.27, 0.2, BROWN); }
-      const top = 0.12 + floors * 0.36; block(c, 0, 0, 0.15, top, top + 0.07, DARK);
-      for (const [a, b] of [[-0.08, -0.08], [0.08, -0.08], [-0.08, 0.08], [0.08, 0.08]]) { drum(c, a, b, 0.045, top + 0.04, top + 0.2, ['', '#fff1e6', '#d9b9c4']); cone(c, a, b, 0.05, top + 0.2, 0.16, ['', '#e8483f', '#a3262f']); }
+    missile(c, n, color, out = 0) {
+      const rank = n >= 25 ? 3 : n >= 13 ? 2 : n >= 5 ? 1 : 0, layers = layersOf(n), high = PILE + layers * 0.13 + 0.05, count = Math.max(0, 3 + n - out), trim = rank === 3 ? GOLD : DARK;
+      flag(c, high + 0.5, rank, RED[0]); block(c, 0, 0, 0.36, 0, 0.12, PALE); block(c, 0, 0, 0.27, 0.12, 0.3, STONE); windowOn(c, 'l', 0, 0, 0.27, 0.13, 0.06, 0.14, DARK[2]); windowOn(c, 'r', 0, 0, 0.27, 0.13, 0.06, 0.14, DARK[2]);
+      block(c, 0, 0, 0.37, 0.3, 0.35, rank ? GOLD : DARK); const post = (x, y) => box(c, x - 0.03, y - 0.025, x + 0.03, y + 0.025, 0.35, high, trim);
+      post(-0.24, -0.35); post(0.12, -0.35);
+      for (let i = 0; i < count; i++) { const row = Math.floor(i / ROW), here = Math.min(ROW, 3 + n - row * ROW), y = row === 0 && n < 2 ? ((i % ROW) - (here - 1) / 2) * 0.14 : ((i % ROW) - 2) * 0.13; lying(c, y, PILE + row * 0.13 + 0.03); }
+      post(-0.24, 0.35); post(0.12, 0.35);
     },
     tesla(c, rank) {
       const h = 1.0 + rank * 0.1; flag(c, h + 0.4, rank, '#7a4fc9'); block(c, 0, 0, 0.36, 0, 0.12, PALE); block(c, 0, 0, 0.26, 0.12, 0.42, STONE); windowOn(c, 'l', 0, 0, 0.26, 0.14, 0.07, 0.2, DARK[2]); block(c, 0, 0, 0.31, 0.42, 0.49, rank ? GOLD : PALE);
@@ -202,6 +206,13 @@
       const [x, y] = P(0, 0, h + 0.2); oval(c, x, y, 0.18, 0.18, '#6a3fb8'); oval(c, x - 0.03, y - 0.03, 0.145, 0.145, '#9a72e6'); oval(c, x - 0.07, y - 0.07, 0.06, 0.05, '#eadcff');
     },
   };
+  // One missile lying on its side, nose towards +x
+  function lying(c, y, z) {
+    const at = (x, up) => { const p = P(x, y, z); return [p[0] - up * 0.46, p[1] + up * 0.89]; }, r = 0.072, slab = (x0, x1, a, b, col) => poly(c, [at(x0, a), at(x1, a), at(x1, b), at(x0, b)], col, 0.006);
+    poly(c, [at(-0.36, -r * 1.9), at(-0.2, -r), at(-0.2, r), at(-0.36, r * 1.9)], '#7f1240', 0.006); const [tx, ty] = at(-0.34, 0); oval(c, tx, ty, r, r, '#4c2f57');
+    slab(-0.34, 0.2, -r, r, '#e6c9d2'); slab(-0.34, 0.2, -r, r * 0.25, '#fffaf4'); slab(-0.1, -0.02, -r, r, '#efb23c');
+    poly(c, [at(0.2, -r), at(0.31, -r * 0.62), at(0.4, 0), at(0.31, r * 0.62), at(0.2, r)], '#b02c40', 0.006); poly(c, [at(0.2, -r), at(0.31, -r * 0.62), at(0.4, 0), at(0.2, r * 0.25)], '#f0564d', 0);
+  }
   function crystal(c, z, rank) {
     const s = 0.15 + rank * 0.02, m = z + 0.26, [x] = P(0, 0), up = P(0, 0, m + s * 2.1)[1], mid = P(0, 0, m)[1], low = P(0, 0, m - s * 1.5)[1];
     poly(c, [[x, up], [x - s, mid], [x, mid + s * 0.4], [x, up]], '#8beaf2', 0); poly(c, [[x, up], [x + s, mid], [x, mid + s * 0.4]], '#35b6cc', 0); poly(c, [[x, low], [x - s, mid], [x, mid + s * 0.4]], '#43c4d6', 0); poly(c, [[x, low], [x + s, mid], [x, mid + s * 0.4]], '#1a86a0', 0);

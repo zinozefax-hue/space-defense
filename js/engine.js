@@ -121,7 +121,7 @@
     if (!isFire) enemy.hurt = 0.12;
     if (enemy.hp > 0) return;
     g.money += kind.reward;
-    g.events.push({ type: 'kill', enemy: enemy.type, x: enemy.x, y: enemy.y, reward: kind.reward });
+    g.events.push({ type: 'kill', enemy: enemy.type, x: enemy.x, y: enemy.y, dx: enemy.dx, dy: enemy.dy, reward: kind.reward });
     for (let i = 0; i < (kind.splitCount || 0); i++) spawn(g, kind.splitInto, Math.max(0, enemy.dist - i * 0.35));
   }
 
