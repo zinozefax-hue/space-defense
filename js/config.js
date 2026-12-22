@@ -117,7 +117,7 @@
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
     won: 'המבצר ניצל!', wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`,
     lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב תותח חלקיקים עם טילים, וטסלה נגד הכבדים.`,
-    again: 'עוד משחק',
+    again: 'עוד משחק', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,
   };

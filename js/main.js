@@ -239,6 +239,7 @@
       if (readBest()) parts.push(el('p', 'best', `${T.best}: ${T.wave} ${readBest()}`));
       if (old) parts.push(button(T.carryOn(old.wave + 1), 'main', () => { game = TD.game = old; closeSheet(); }), button(T.fresh, 'second', restart));
       else parts.push(button(T.play, 'main', closeSheet));
+      if (location.protocol !== 'file:') parts.push(el('small', 'version', T.version(new Date(document.lastModified))));
     } else if (kind === 'paused') {
       parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', restart));
     } else {
@@ -293,7 +294,19 @@
   }
   new ResizeObserver(layout).observe(canvas.parentElement);
   // Installed on a tablet or phone: works without internet, and the screen stays on during play.
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  // A newer version on the site? Load it, but only on the opening screen or between waves, when nothing is lost.
+  async function update() {
+    try {
+      const stamp = (await fetch('index.html', { method: 'HEAD', cache: 'no-store' })).headers.get('last-modified');
+      if (!stamp || Date.parse(stamp) <= Date.parse(document.lastModified) + 1000 || sessionStorage.getItem('td-tried') === stamp) return;
+      if (game.status !== 'ready') return;
+      keep();
+      sessionStorage.setItem('td-tried', stamp); // once for each version, never in circles
+      location.reload();
+    } catch { /* no internet */ }
+  }
+  if (location.protocol !== 'file:') { document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); }); update(); }
   let awake = null;
   const stayAwake = async () => { try { if (!document.hidden && (!awake || awake.released)) awake = await navigator.wakeLock.request('screen'); } catch { /* not supported */ } };
   document.addEventListener('pointerup', stayAwake);

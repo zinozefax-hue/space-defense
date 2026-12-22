@@ -284,7 +284,7 @@
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
     if (kind === 'tower') { const s = size / 2.35; c.translate(size / 2, size * 0.8); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'particle') A.barrel(c, 0.2, 0); }
-    else { const r = size / 2.95; c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * 0.92); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
+    else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
   TD.render = { view, focus, follow, resize, pan, zoom, cellAt, towerAt, px, draw, addEffect, clearEffects, icon };
