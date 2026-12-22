@@ -91,12 +91,12 @@
   const seen = new WeakMap(), wheels = new WeakMap();
   const headings = new WeakMap(), kicks = new Map();
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-  const TOWER = [-0.85, -2.6, 0.95, 0.7];
+  const TOWER = [-0.85, -2.6, 0.95, 0.7], TALL = [-0.85, -3.2, 0.95, 0.7];
 
   function drawTower(c, type, x, y, rank, kick, t, w, stock = 2) {
     const [u, v] = P(x, y, WALL), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
-    const out = type === 'barrel' ? stock : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
+    const out = type === 'barrel' ? stock : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, type === 'missile' ? TALL : TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
     paint();
     if (type === 'barrel') {
       const busy = w && w.wait !== seen.get(w); if (w) seen.set(w, w.wait); // the wheel turns and the chimney smokes only while it works
@@ -128,34 +128,49 @@
   }
 
   const VIOLET = '#7a4fc9', GREEN = '#1fb27a';
-  // The rolling electric net: a ball woven of glowing wires. Its pictures are kept, one for each moment of the roll.
-  const BALL = 0.42, WIDE = BALL * Math.SQRT2, ROLLS = 10, WIRES = 8; // an eighth of a turn looks the same again, so ROLLS moments of it are enough
-  function mesh(c, alongX, roll) {
-    const flat = Math.SQRT2 * Math.sqrt(1 - K * K), at = (a, b) => { // a goes around the axle, b from one end of the axle to the other
-      const side = Math.cos(b), go = Math.sin(b) * Math.cos(a), up = Math.sin(b) * Math.sin(a), [x, y] = alongX ? [go, side] : [side, go];
-      return { p: [(x - y) * BALL, ((x + y) * K - up * flat) * BALL], front: (x + y) * Math.sqrt(1 - K * K) + up * K * Math.SQRT2 > 0 };
-    };
-    const back = [], front = [], wire = (list) => { for (let i = 1; i < list.length; i++) (list[i].front ? front : back).push([list[i - 1].p, list[i].p]); };
-    for (let i = 0; i < WIRES; i++) wire(Array.from({ length: 13 }, (_, j) => at(((i + roll) / WIRES) * TAU, (j / 12) * Math.PI)));
-    for (const b of [0.22, 0.5, 0.78]) wire(Array.from({ length: WIRES * 2 + 1 }, (_, j) => at(((j / 2 + roll) / WIRES) * TAU, b * Math.PI)));
-    const draw = (parts, col, w) => { c.beginPath(); for (const [a, b] of parts) { c.moveTo(...a); c.lineTo(...b); } c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
-    oval(c, 0, 0, WIDE * 1.22, WIDE * 1.22, 'rgba(79,224,160,.16)'); oval(c, 0, 0, WIDE, WIDE, 'rgba(16,96,80,.42)');
-    draw(back, 'rgba(31,178,122,.75)', 0.03); oval(c, 0, 0, WIDE * 0.34, WIDE * 0.34, 'rgba(160,255,214,.55)'); oval(c, 0, 0, WIDE * 0.18, WIDE * 0.18, '#f4fff9');
-    draw(front, GREEN, 0.095); draw(front, '#effff6', 0.045);
+  // The electric net: woven wires lying on the floor of the path, in the shape of the path, wherever a particle tower reaches.
+  // All the nets together are one picture; a tower that fires lights up its own part of it.
+  const NET = { key: '', ages: new WeakMap() }, MESH = 0.25, floor = [-map.rows, -1.2, map.cols, (map.cols + map.rows) * K + 0.2];
+  const FLOOR = Array.from({ length: Math.floor(TD.engine.pathLength / MESH) + 1 }, (_, i) => TD.engine.pointAt(i * MESH));
+  const spots = new WeakMap(); // the places on the path under one tower's net, nearest first
+  function under(w) {
+    const range = TD.engine.stats(w.type, w.up).range, old = spots.get(w); if (old && old.range === range) return old;
+    const far = (p) => (p.x - w.x) ** 2 + (p.y - w.y) ** 2, list = FLOOR.filter((p) => far(p) <= range * range).sort((a, b) => far(a) - far(b)), now = { range, list }; spots.set(w, now); return now;
   }
-  function drawNet(c, n) {
-    const p = TD.engine.pointAt(n.dist), k = Math.min(1, 1 - n.hop / TD.config.netHop), [gx, gy] = P(p.x, p.y); let u = gx, v = gy - WIDE * 0.92;
-    if (k < 1) { const [hx, hy] = P(n.from.x, n.from.y, WALL + A.HEAD.particle(0)); u = hx + (u - hx) * k; v = hy + (v - hy) * k - Math.sin(k * Math.PI) * 0.5; }
-    else {
-      oval(c, gx, gy + 0.04, WIDE * 0.95, WIDE * 0.42, 'rgba(24,110,90,.35)');
-      // a crackling trail on the stones it has just rolled over
-      const trail = [[gx, gy]]; for (let i = 1; i <= 5; i++) { const q = TD.engine.pointAt(n.dist + i * 0.24), [a, b] = P(q.x, q.y); trail.push([a + (Math.random() - 0.5) * 0.3, b + (Math.random() - 0.5) * 0.2]); }
-      c.globalAlpha = 0.55; line(c, trail, 0.1, GREEN); c.globalAlpha = 0.9; line(c, trail, 0.035, '#effff6'); c.globalAlpha = 1;
+  function weave(c, towers) {
+    const knots = new Map(), id = (i, j) => `${i},${j}`, sag = (i, j, k) => (((Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5) % 1) * 0.045);
+    for (const w of towers) for (const p of under(w).list) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+      const i = Math.round(p.x / MESH) + a, j = Math.round(p.y / MESH) + b, r = under(w).range + 0.25;
+      if ((i * MESH - w.x) ** 2 + (j * MESH - w.y) ** 2 <= r * r) knots.set(id(i, j), [i, j]);
     }
-    const turn = (((-n.dist / BALL / TAU) * WIRES) % 1 + 1) % 1, frame = Math.floor(turn * ROLLS), size = WIDE * 1.3, grow = 0.45 + 0.55 * k;
-    c.save(); c.translate(u, v); c.scale(grow, grow); stamp(c, `net${p.dx},${p.dy}/${frame}`, [-size, -size, size, size], (q) => mesh(q, !!p.dx, ((p.dx + p.dy) * frame) / ROLLS)); c.restore();
-    for (let i = 0; i < 2; i++) { const a = Math.random() * TAU, r = WIDE * grow; bolt(c, u + Math.cos(a) * r * 0.8, v + Math.sin(a) * r * 0.8, u + Math.cos(a + 0.5) * r * 1.5, v + Math.sin(a + 0.5) * r * 1.5, 0.018, 0.9, GREEN); }
+    const at = (i, j) => P(i * MESH + sag(i, j, 0), j * MESH + sag(i, j, 1), 0.02);
+    c.beginPath(); for (const [i, j] of knots.values()) for (const [a, b] of [[1, 0], [0, 1]]) if (knots.has(id(i + a, j + b))) { c.moveTo(...at(i, j)); c.lineTo(...at(i + a, j + b)); }
+    c.lineCap = 'round'; for (const [w, col] of [[0.13, 'rgba(31,178,122,.28)'], [0.065, '#17966a'], [0.028, '#d8ffec']]) { c.lineWidth = w; c.strokeStyle = col; c.stroke(); }
+    for (const [i, j] of knots.values()) if ((i + j) % 2 === 0) oval(c, ...at(i, j), 0.038, 0.03, '#effff6');
+    // the walls in front hide what lies behind them
+    c.globalCompositeOperation = 'destination-out';
+    for (let x = 0; x < map.cols; x++) for (let y = 0; y < map.rows; y++) if (height(x, y) && !map.holes.some(([a, b]) => a === x && b === y)) {
+      const l = x - 0.5, r = x + 0.5, t = y - 0.5, b = y + 0.5; poly(c, [P(l, t, WALL), P(r, t, WALL), P(r, t), P(r, b), P(l, b), P(l, b, WALL)], '#000', 0);
+    }
   }
+  function drawNets(c, g, dt) {
+    const towers = g.towers.filter((w) => w.type === 'particle'); if (!towers.length) return;
+    const key = 'nets' + towers.map((w) => `${w.x},${w.y},${w.up.range}`).sort().join('|');
+    if (NET.key !== key) { const old = pictures.get(NET.key); if (old) { used -= old.width * old.height; old.width = old.height = 0; pictures.delete(NET.key); } NET.key = key; }
+    const lay = () => stamp(c, key, floor, (k) => weave(k, towers)), round = (w, r) => { const [u, v] = P(w.x, w.y); c.moveTo(u + r * Math.SQRT2, v); c.ellipse(u, v, r * Math.SQRT2, r * Math.SQRT2 * K, 0, 0, TAU); };
+    let opening = false; const size = new Map();
+    for (const w of towers) { const age = (NET.ages.get(w) ?? 0) + dt; NET.ages.set(w, age); const k = Math.min(1, age / 0.7); if (k < 1) opening = true; size.set(w, (under(w).range + 0.6) * (1 - (1 - k) ** 2)); }
+    c.save(); if (opening) { c.beginPath(); for (const w of towers) round(w, size.get(w)); c.clip(); } lay(); c.restore(); // a new net spreads out from its tower
+    for (const w of towers) {
+      const kick = kicks.get(`${w.x},${w.y}`) ?? 9, { list } = under(w); if (!list.length) continue;
+      if (kick < 0.4) { c.save(); c.beginPath(); round(w, size.get(w)); c.clip(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - kick / 0.4; lay(); c.restore(); }
+      for (let i = 0; i < (kick < 0.4 ? 3 : 1); i++) if (kick < 0.4 || Math.random() < 0.25) { // sparks run along the wires
+        const p = list[Math.floor(Math.random() * list.length)], [u, v] = P(p.x - 0.15, p.y - 0.15); bolt(c, u, v, u + (Math.random() - 0.5) * 0.9, v + (Math.random() - 0.5) * 0.45, 0.02, 0.9, GREEN);
+      }
+    }
+  }
+  // The live wire from the ball on the tower down to its net
+  function feed(c, w, kick) { const p = under(w).list[0]; if (p && kick < 0.3) bolt(c, ...P(w.x, w.y, WALL + A.HEAD.particle(grown(w))), ...P(p.x, p.y), 0.035, 1 - kick / 0.3, GREEN); }
 
   function bolt(c, ax, ay, bx, by, width, alpha, col = VIOLET) {
     const d = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(3, Math.round(d / 0.28)), pts = [[ax, ay]];
@@ -166,7 +181,7 @@
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
   const LIFE = { laser: 0.11, zap: 0.26, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
-  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; }
+  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; trails = []; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
   const PARTS = A.robotParts, health = new WeakMap(), MOST = 120;
@@ -243,12 +258,20 @@
   }
 
   // Rockets leave the rack, fan out and come down together on their target. The more upgrades, the more of them.
+  // The smoke a missile leaves shows the whole way it came, and fades after it lands.
+  let trails = [];
+  function drawTrails(c, g, dt) {
+    for (const r of trails) { if (!g.shots.includes(r.shot)) r.age += dt; const a = 1 - r.age / 0.6; if (a <= 0) continue; for (const [w, col] of [[0.15, `rgba(255,247,240,${0.42 * a})`], [0.05, `rgba(255,200,69,${0.8 * a})`]]) line(c, r.points, w, col); }
+    trails = trails.filter((r) => r.age < 0.6);
+  }
   function drawShot(c, b, t, g) {
     if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; const w = g.towers.find((o) => Math.abs(o.x - b.x) < 0.4 && Math.abs(o.y - b.y) < 0.4); b.grown = w ? grown(w) : 0; }
     const dx = b.tx - b.x, dy = b.ty - b.y, left = Math.hypot(dx, dy), k = Math.min(1, left / b.far), z0 = b.air ? 0.8 : 0.35, z1 = WALL + A.HEAD.missile(b.grown), n = volley(b.grown), l = left || 1;
     for (let i = 0; i < n; i++) {
-      const side = i - (n - 1) / 2, at = (x, y, q) => { const arc = Math.sin(q * Math.PI), off = side * (0.1 * q + 0.24 * arc); return P(x - (dy / l) * off, y + (dx / l) * off, z0 + (z1 - z0) * q + arc * (0.5 + (i % 2) * 0.16)); };
+      const side = i - (n - 1) / 2, at = (x, y, q) => { const arc = Math.sin(q * Math.PI), off = side * (0.1 * q + 0.24 * arc); return P(x - (dy / l) * off, y + (dx / l) * off, z0 + (z1 - z0) * q + arc * (0.45 + (i % 2) * 0.16)); };
       const [u, v] = at(b.x, b.y, k), q = Math.max(0, k - 0.06), s = (0.06 * b.far) / l, [u2, v2] = at(b.x + dx * s, b.y + dy * s, q);
+      b.trails = b.trails || []; if (!b.trails[i]) { b.trails[i] = { shot: b, age: 0, points: [[u, v]] }; if (trails.length < 90) trails.push(b.trails[i]); }
+      const way = b.trails[i].points, last = way[way.length - 1]; if (Math.hypot(u - last[0], v - last[1]) > 0.1) way.push([u, v]);
       c.save(); c.translate(u, v); c.rotate(Math.atan2(v2 - v, u2 - u)); if (n > 1) c.scale(0.82, 0.82);
       for (let j = 1; j < 5; j++) oval(c, -0.16 - j * 0.14, Math.sin(t * 30 + j + i) * 0.02, 0.1 - j * 0.014, 0.1 - j * 0.014, j < 2 ? '#ffc845' : `rgba(255,247,240,${0.85 - j * 0.15})`);
       poly(c, [[-0.2, -0.13], [-0.08, 0], [-0.2, 0.13]], '#7f1240', 0); c.fillStyle = '#fff1e6'; c.fillRect(-0.17, -0.06, 0.26, 0.12); c.fillStyle = '#d8b7c4'; c.fillRect(-0.17, 0.01, 0.26, 0.05); poly(c, [[0.09, -0.06], [0.26, 0], [0.09, 0.06]], '#e8483f', 0);
@@ -292,6 +315,7 @@
     for (const d of stains) { d.age += dt; c.globalAlpha = Math.max(0, 0.3 * (1 - d.age / d.life)); oval(c, d.u, d.v, d.r, d.r * K, d.color); } c.globalAlpha = 1; stains = stains.filter((d) => d.age < d.life);
     if (ui.picked) for (let x = 0; x < map.cols; x++) for (let y = 0; y < map.rows; y++) if (E.canBuild(g, x, y)) { poly(c, tile(x, y, 0.4), 'rgba(255,255,255,.62)', 0); poly(c, tile(x, y, 0.33), 'rgba(120,205,200,.6)', 0); }
     const held = ui.held && ui.held.moved ? ui.held : null;
+    drawNets(c, g, dt);
     if (held) for (const cell of E.pathCells) { const [x, y] = cell.split(',').map(Number), [u, v] = P(x, y); oval(c, u, v, 0.13, 0.13 * K, 'rgba(255,250,240,.85)'); } // where a barrel can go
     if (ui.selected && TD.towers[ui.selected.type].range) drawRange(c, ui.selected.x, ui.selected.y, E.stats(ui.selected.type, ui.selected.up).range, TD.towers[ui.selected.type].color);
     const ghost = ui.picked && ui.hover && ui.hover.x >= 0 && ui.hover.y >= 0 && ui.hover.x < map.cols && ui.hover.y < map.rows ? ui.hover : null, ok = ghost && E.canBuild(g, ghost.x, ghost.y);
@@ -311,8 +335,8 @@
     for (const w of g.towers) list.push([w.x + w.y, () => {
       const key = `${w.x},${w.y}`, kick = (kicks.get(key) ?? 9) + dt; kicks.set(key, kick);
       drawTower(c, w.type, w.x, w.y, grown(w), kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
+      if (w.type === 'particle') feed(c, w, kick);
     }]);
-    for (const n of g.nets) { const p = n.hop > 0 ? { x: 99, y: 0 } : TD.engine.pointAt(n.dist); list.push([p.x + p.y + 0.15, () => drawNet(c, n)]); }
     for (const b of g.barrels) list.push([b.x + b.y - 0.1, () => {
       const [u, v] = P(b.x, b.y); oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
       if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.56); oval(c, a, d, 0.08, 0.08, '#fff1b8'); oval(c, a, d, 0.047, 0.047, '#ff5f3c'); }
@@ -320,7 +344,7 @@
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
     movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
-    for (const b of g.shots) drawShot(c, b, t, g);
+    drawTrails(c, g, dt); for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }
 
@@ -336,7 +360,7 @@
   function icon(canvas, kind, type) {
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
-    if (kind === 'tower') { const s = size / 2.35; c.translate(size / 2, size * 0.8); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
+    if (kind === 'tower') { const s = size / (type === 'missile' ? 2.62 : 2.08); c.translate(size / 2, size * (type === 'missile' ? 0.83 : 0.79)); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 

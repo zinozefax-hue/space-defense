@@ -14,7 +14,7 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - **The look** (he sent pictures): seen from above at an angle, flat pastel shapes without outlines, pale stone fortress
   with pointed roofs, tall pillars melting into pink mist, long shadows, pink/crimson/plum robots (every enemy is a robot, flying ones too; no animals or aliens). It floats in space
   (planet, stars). The path is long and winds around and into the fortress like a compound.
-- Towers: laser, particles (balls of electric net hop to the path and roll along it over everyone in range; he did not want a net that spreads like a spider web, and before that it was a freeze tower and a cannon with a stream), missiles, tesla coil (instead of the old plasma).
+- Towers: laser, particles (an electric net that lies on the path itself, in the shape of the path, and stays there; its pulses strike everyone on it. He did not want a spider web or a rolling ball; before that it was a freeze tower and a cannon with a stream), missiles, tesla coil (instead of the old plasma).
 - **Lots of tower upgrades** (now 5 tracks of 5 levels per tower).
 
 - **It is an app for tablets and phones** (`manifest.webmanifest`, `sw.js`, `icons/`). Installing it needs a web
@@ -27,9 +27,10 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - After a balance change run `npm test`: a mixed defence must win, a single kind of tower must not.
 - Hebrew, right to left. Must stay readable and tappable on a phone, upright and on its side.
 - A destroyed robot falls apart into its own parts (`takeApart` in `creatures.js`, falling and bouncing in `render.js`); a hurt one drops a part now and then.
-- The missile tower is a rack of missiles lying down: three at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.
+- The missile tower is called "מיסל טאוור" and is tall and slim, with the missiles up on top; they dive from there and their smoke shows the whole way. It starts with three missiles at first, one more for every upgrade, and more rockets per shot. The extra rockets are only for show; the damage comes from the upgrade numbers.
 - Upgrades open in a ring around the tower on the map (`#ring`), never in a menu below; the map slides to make room. Birds fly only behind the fortress. No vehicles: the heavy enemy is a walking robot with a drill and a claw.
 - The installed game checks for a newer version when it opens or comes back to the screen, and loads it only when no wave is running. The opening screen shows the version time.
 - Everything that is not play (pause, save, sound, how to play, restart, save and leave) lives in the three-dots menu; only the speed button stays beside it. The menu stops the clock.
 - The barrel tower does not shoot: it makes explosive barrels during a wave, and the player drags one from the tower with a finger onto the path, where it waits like a mine. A tap on it still opens the upgrades.
 - Leaving (from the menu or the opening screen) closes the app with `window.close()`; where that is refused a goodbye screen explains how to leave.
+- The tower cards must be big and fill the whole width on every screen, tablets lying down with a low screen included.

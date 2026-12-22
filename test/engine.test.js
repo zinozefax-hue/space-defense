@@ -110,7 +110,7 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
   }
 });
 
-test('the rolling net runs over everyone who was in range, on every stretch of path, and nobody ahead of it', () => {
+test('the electric net on the path strikes everyone on it at once, on every side of the tower, and nobody off it', () => {
   const run = (charge) => {
     const g = E.create();
     g.money = 5000;
@@ -120,17 +120,15 @@ test('the rolling net runs over everyone who was in range, on every stretch of p
     E.startWave(g);
     g.queue = Array.from({ length: 14 }, (_, i) => ({ type: i % 2 ? 'grunt' : 'drone', at: i * 0.5 })).concat({ type: 'grunt', at: 999 });
     for (let i = 0; i < 60 * 8; i++) { t.wait = 9; E.step(g, 1 / 60); }
-    for (const e of g.enemies) e.hp = e.maxHp = 1e4;
-    const range = E.stats('particle', t.up).range, inside = g.enemies.filter((e) => Math.hypot(e.x - t.x, e.y - t.y) <= range), lead = Math.max(...inside.map((e) => e.dist)), ahead = g.enemies.filter((e) => e.dist > lead + 1); // the ball lands just in front of the first one and may graze whoever stands there
-    assert.ok(inside.length >= 4 && ahead.length > 0);
     t.wait = 0;
-    for (let i = 0; i < 60 * 3; i++) { E.step(g, 1 / 60); t.wait = 9; }
-    assert.equal(g.nets.length, 0, 'it has rolled to the end');
-    for (const e of inside) assert.ok(e.hp < e.maxHp);
-    for (const e of ahead) assert.equal(e.hp, e.maxHp);
-    return Math.max(...inside.map((e) => e.maxHp - e.hp));
+    E.step(g, 1 / 60);
+    const range = E.stats('particle', t.up).range, inside = g.enemies.filter((e) => Math.hypot(e.x - t.x, e.y - t.y) <= range);
+    assert.ok(inside.length >= 4 && inside.length < g.enemies.length);
+    assert.ok(inside.some((e) => e.x > t.x) && inside.some((e) => e.x < t.x), 'on both sides');
+    for (const e of g.enemies) assert.equal(e.hp < e.maxHp && e.weak === 0.1, inside.includes(e));
+    return inside[0].maxHp - inside[0].hp;
   };
-  assert.ok(run(3) > run(0), 'a charged net grows stronger as it rolls');
+  assert.ok(run(3) > run(0), 'a charged net is stronger when it is full');
 });
 
 test('lightning jumps from one enemy to the next, and more with upgrades', () => {

@@ -46,15 +46,16 @@ main { position: relative; min-height: 0; overflow: hidden; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 footer { padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
-footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid; grid-template-rows: 46px 1fr; gap: 8px; }
+/* The tower cards always fill the whole width, with pictures as big as fits. */
+footer section { --pic: min(60px, 15vw); --cards: 114px; display: grid; grid-template-rows: 46px var(--cards); gap: 8px; }
 #start { background: var(--gold); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; min-width: 0; }
 #start b { font-size: 17px; font-weight: 800; white-space: nowrap; }
 #start small { font-size: 13px; line-height: 1.1; font-weight: 600; }
 #start:disabled { background: var(--plum); color: var(--bone); cursor: default; }
 
 #cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.card, .track { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px 2px; border: 2px solid transparent; min-width: 0; line-height: 1.15; }
-.card canvas { width: 44px; height: 44px; }
+.card, .track { display: grid; justify-items: center; align-content: center; gap: 1px; padding: 2px; border: 2px solid transparent; min-width: 0; line-height: 1.15; }
+.card canvas { width: var(--pic); height: var(--pic); }
 .card b, .track b { font-weight: 800; font-size: 14px; white-space: nowrap; }
 .card small { display: none; color: var(--dim); font-size: 13px; }
 .card.on { border-color: var(--tone); background: #ffffff; }
@@ -88,45 +89,55 @@ footer section { max-width: 860px; height: 156px; margin: 0 auto; display: grid;
 .pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .version { color: var(--dim); text-align: center; font-size: 13px; }
 .parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: #f1bccf; }
-@media (max-width: 385px) { .card b { font-size: 12px; } }
+.card b { letter-spacing: -.02em; font-size: min(14px, 3.35vw); }
+
 @media (max-width: 420px) { header { gap: 12px; padding-inline: 10px; } .tools button { width: 42px; } }
 .parade canvas { flex: 0 1 70px; min-width: 0; width: 0; aspect-ratio: 1; }
 .stars { display: flex; gap: 6px; font-size: 54px; line-height: 1; color: var(--deep); }
 .stars .on { color: #e79a1e; }
 
-@media (min-width: 1000px) and (min-height: 501px) {
-  .card { grid-template: auto auto / 52px max-content 1fr; justify-content: center; justify-items: start; align-items: center; column-gap: 10px; }
-  .card { grid-template-columns: 60px max-content 1fr; }
-  .card canvas { width: 52px; height: 52px; grid-row: 1 / 3; }
-  .card b { font-size: 17px; }
-  .card small { display: block; grid-area: 2 / 2 / 3 / 4; }
+/* Wide screens: the picture beside the words. */
+@media (min-width: 700px) and (min-height: 501px) and (orientation: landscape) {
+  footer section { --pic: min(100px, 9vw); --cards: 112px; }
+  .card { grid-template: auto auto / var(--pic) max-content; justify-content: center; justify-items: start; column-gap: min(12px, .8vw); }
+  .card canvas { grid-row: 1 / 3; }
+  .card b { align-self: end; font-size: min(18px, 1.7vw); }
+  .card .price { align-self: start; font-size: 20px; }
 }
 /* Tablets: bigger buttons and text for fingers. */
-@media (min-width: 700px) and (min-height: 700px) {
+@media (min-width: 600px) and (min-height: 700px) {
   header { padding-block: max(8px, env(safe-area-inset-top)) 8px; }
   .tools button { width: 54px; height: 48px; }
   .stat b { font-size: 23px; }
   .stat svg { width: 25px; height: 25px; }
-  footer section { max-width: 1160px; height: 174px; grid-template-rows: 52px 1fr; }
-  .card canvas { width: 60px; height: 60px; }
-  .card b, .track b { font-size: 18px; }
-  .price, .full { font-size: 17px; }
+  footer section { grid-template-rows: 52px var(--cards); }
+  .track b { font-size: 18px; }
+  .track .price, .full { font-size: 17px; }
   .track small { font-size: 14px; }
   .pips i { width: 12px; height: 7px; }
   #ring { --rx: 134px; --ry: 124px; --w: 110px; --h: 86px; }
 }
+@media (min-width: 600px) and (min-height: 700px) and (orientation: portrait) {
+  footer section { --pic: min(112px, 16vw); --cards: 172px; }
+  .card b, .card .price { font-size: 20px; }
+}
+@media (min-width: 1100px) and (min-height: 700px) and (orientation: landscape) {
+  footer section { --pic: min(124px, 9.5vw); --cards: 132px; }
+  .card b { font-size: min(22px, 1.65vw); }
+  .card .price { font-size: 22px; }
+}
 /* A phone on its side: the controls move to a column beside the map. */
 @media (max-height: 500px) and (orientation: landscape) {
-  body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 212px; }
+  body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 236px; }
   header { grid-column: 1 / 3; padding-block: 3px; }
   main { grid-area: 2 / 1; }
   footer { grid-area: 2 / 2; padding: 4px 6px; }
-  footer section { height: 100%; gap: 5px; }
+  footer section { --pic: min(48px, 11vh); height: 100%; grid-template-rows: 42px 1fr; gap: 5px; }
+  .card:last-child:nth-child(odd) { grid-column: 1 / 3; }
   #start { flex-direction: column; gap: 0; }
   #start small { font-size: 12px; overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
-  #cards { grid-template-columns: 1fr 1fr; gap: 4px; }
+  #cards { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 4px; }
   .card { gap: 0; padding: 1px; }
-  .card canvas { width: 34px; height: 34px; }
   #ring { --ry: 91px; --h: 64px; }
   #menu-list { width: 330px; }
   #menu-list { padding-block: 2px; }
