@@ -14,7 +14,7 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - **The look** (he sent pictures): seen from above at an angle, flat pastel shapes without outlines, pale stone fortress
   with pointed roofs, tall pillars melting into pink mist, long shadows, pink/crimson/plum robots (every enemy is a robot, flying ones too; no animals or aliens). It floats in space
   (planet, stars). The path is long and winds around and into the fortress like a compound.
-- Towers: laser, particles (it throws an electric net over its whole range and hits everyone in it at once; first it was a freeze tower, then a cannon with a stream), missiles, tesla coil (instead of the old plasma).
+- Towers: laser, particles (balls of electric net hop to the path and roll along it over everyone in range; he did not want a net that spreads like a spider web, and before that it was a freeze tower and a cannon with a stream), missiles, tesla coil (instead of the old plasma).
 - **Lots of tower upgrades** (now 5 tracks of 5 levels per tower).
 
 - **It is an app for tablets and phones** (`manifest.webmanifest`, `sw.js`, `icons/`). Installing it needs a web

@@ -128,26 +128,33 @@
   }
 
   const VIOLET = '#7a4fc9', GREEN = '#1fb27a';
-  // The electric net: a crackling web that shoots out of the tower, hangs over its whole range and grips everyone in it.
-  // With many nets in the air at once each one is drawn lighter, to stay smooth on a tablet.
-  function net(c, e, k, crowd) {
-    const SPOKES = crowd > 3 ? 9 : 12, rings = crowd > 3 ? [0.5, 1] : [0.3, 0.55, 0.8, 1];
-    const head = WALL + A.HEAD.particle(0), out = 1 - (1 - Math.min(1, k / 0.3)) ** 2, fade = k < 0.45 ? 1 : (1 - k) / 0.55, jag = (n) => (Math.random() - 0.5) * n;
-    const knot = (i, q) => { const a = (i / SPOKES) * TAU + 0.13, r = e.range * q * out; return P(e.from.x + Math.cos(a) * r, e.from.y + Math.sin(a) * r, head + (WALL + 0.12 - head) * Math.sqrt(q)); };
-    const thread = (a, b) => { c.lineTo((a[0] + b[0]) / 2 + jag(0.16), (a[1] + b[1]) / 2 + jag(0.16)); c.lineTo(...b); };
-    const glow = (wide, thin) => { if (crowd <= 6) { c.globalAlpha = 0.5 * fade; c.strokeStyle = GREEN; c.lineWidth = wide; c.stroke(); } c.globalAlpha = 0.95 * fade; c.strokeStyle = crowd <= 6 ? '#effff6' : '#8ff0c4'; c.lineWidth = thin; c.stroke(); };
-    const rows = rings.map((q) => Array.from({ length: SPOKES }, (_, i) => knot(i, q))), top = P(e.from.x, e.from.y, head);
-    c.lineJoin = 'bevel'; c.beginPath();
-    for (let i = 0; i < SPOKES; i++) { c.moveTo(...top); rows.reduce((from, row) => { thread(from, row[i]); return row[i]; }, top); }
-    for (const row of rows) { c.moveTo(...row[0]); for (let i = 0; i < SPOKES; i++) thread(row[i], row[(i + 1) % SPOKES]); }
-    glow(0.1, 0.032);
-    if (k < 0.12) return;
-    c.beginPath(); // a live wire to each one caught, and a crackle around it
-    for (const p of e.caught.slice(0, crowd > 3 ? 6 : 14)) {
-      const [u, v] = bodyAt(p); c.moveTo(...top); for (let i = 1; i < 5; i++) c.lineTo(top[0] + ((u - top[0]) * i) / 5 + jag(0.3), top[1] + ((v - top[1]) * i) / 5 + jag(0.3)); c.lineTo(u, v);
-      for (let i = 0, a = Math.random() * TAU; i <= 6; i++) { const b = a + (i / 6) * TAU, r = 0.34 + jag(0.14); c[i ? 'lineTo' : 'moveTo'](u + Math.cos(b) * r, v + Math.sin(b) * r * 0.8); }
+  // The rolling electric net: a ball woven of glowing wires. Its pictures are kept, one for each moment of the roll.
+  const BALL = 0.42, WIDE = BALL * Math.SQRT2, ROLLS = 10, WIRES = 8; // an eighth of a turn looks the same again, so ROLLS moments of it are enough
+  function mesh(c, alongX, roll) {
+    const flat = Math.SQRT2 * Math.sqrt(1 - K * K), at = (a, b) => { // a goes around the axle, b from one end of the axle to the other
+      const side = Math.cos(b), go = Math.sin(b) * Math.cos(a), up = Math.sin(b) * Math.sin(a), [x, y] = alongX ? [go, side] : [side, go];
+      return { p: [(x - y) * BALL, ((x + y) * K - up * flat) * BALL], front: (x + y) * Math.sqrt(1 - K * K) + up * K * Math.SQRT2 > 0 };
+    };
+    const back = [], front = [], wire = (list) => { for (let i = 1; i < list.length; i++) (list[i].front ? front : back).push([list[i - 1].p, list[i].p]); };
+    for (let i = 0; i < WIRES; i++) wire(Array.from({ length: 13 }, (_, j) => at(((i + roll) / WIRES) * TAU, (j / 12) * Math.PI)));
+    for (const b of [0.22, 0.5, 0.78]) wire(Array.from({ length: WIRES * 2 + 1 }, (_, j) => at(((j / 2 + roll) / WIRES) * TAU, b * Math.PI)));
+    const draw = (parts, col, w) => { c.beginPath(); for (const [a, b] of parts) { c.moveTo(...a); c.lineTo(...b); } c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); };
+    oval(c, 0, 0, WIDE * 1.22, WIDE * 1.22, 'rgba(79,224,160,.16)'); oval(c, 0, 0, WIDE, WIDE, 'rgba(16,96,80,.42)');
+    draw(back, 'rgba(31,178,122,.75)', 0.03); oval(c, 0, 0, WIDE * 0.34, WIDE * 0.34, 'rgba(160,255,214,.55)'); oval(c, 0, 0, WIDE * 0.18, WIDE * 0.18, '#f4fff9');
+    draw(front, GREEN, 0.095); draw(front, '#effff6', 0.045);
+  }
+  function drawNet(c, n) {
+    const p = TD.engine.pointAt(n.dist), k = Math.min(1, 1 - n.hop / TD.config.netHop), [gx, gy] = P(p.x, p.y); let u = gx, v = gy - WIDE * 0.92;
+    if (k < 1) { const [hx, hy] = P(n.from.x, n.from.y, WALL + A.HEAD.particle(0)); u = hx + (u - hx) * k; v = hy + (v - hy) * k - Math.sin(k * Math.PI) * 0.5; }
+    else {
+      oval(c, gx, gy + 0.04, WIDE * 0.95, WIDE * 0.42, 'rgba(24,110,90,.35)');
+      // a crackling trail on the stones it has just rolled over
+      const trail = [[gx, gy]]; for (let i = 1; i <= 5; i++) { const q = TD.engine.pointAt(n.dist + i * 0.24), [a, b] = P(q.x, q.y); trail.push([a + (Math.random() - 0.5) * 0.3, b + (Math.random() - 0.5) * 0.2]); }
+      c.globalAlpha = 0.55; line(c, trail, 0.1, GREEN); c.globalAlpha = 0.9; line(c, trail, 0.035, '#effff6'); c.globalAlpha = 1;
     }
-    glow(0.11, 0.045);
+    const turn = (((-n.dist / BALL / TAU) * WIRES) % 1 + 1) % 1, frame = Math.floor(turn * ROLLS), size = WIDE * 1.3, grow = 0.45 + 0.55 * k;
+    c.save(); c.translate(u, v); c.scale(grow, grow); stamp(c, `net${p.dx},${p.dy}/${frame}`, [-size, -size, size, size], (q) => mesh(q, !!p.dx, ((p.dx + p.dy) * frame) / ROLLS)); c.restore();
+    for (let i = 0; i < 2; i++) { const a = Math.random() * TAU, r = WIDE * grow; bolt(c, u + Math.cos(a) * r * 0.8, v + Math.sin(a) * r * 0.8, u + Math.cos(a + 0.5) * r * 1.5, v + Math.sin(a + 0.5) * r * 1.5, 0.018, 0.9, GREEN); }
   }
 
   function bolt(c, ax, ay, bx, by, width, alpha, col = VIOLET) {
@@ -158,7 +165,7 @@
 
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
-  const LIFE = { laser: 0.11, particle: 0.5, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
+  const LIFE = { laser: 0.11, zap: 0.26, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
   function clearEffects() { effects = []; bits = []; stains = []; wreck = []; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
@@ -215,13 +222,14 @@
     if (stains.length > 30) stains.shift();
   }
   function drawEffects(c, dt) {
-    const texts = [], nets = effects.filter((e) => e.type === 'particle').length;
+    const texts = [];
     for (const e of effects) {
       const k = e.age / e.life, { u, v } = e;
       if (e.type === 'laser') { const [ax, ay] = P(e.from.x, e.from.y, WALL + A.HEAD.laser(0)); c.globalAlpha = 1 - k * 0.6; line(c, [[ax, ay], [u, v]], 0.15 * (1 - k * 0.5), '#1fb2cc'); line(c, [[ax, ay], [u, v]], 0.06, '#f2feff'); oval(c, u, v, 0.17 * (1 - k), 0.17 * (1 - k), '#f2feff'); }
       else if (e.type === 'tesla') { let [ax, ay] = P(e.from.x, e.from.y, WALL + A.HEAD.tesla(0)); e.path.forEach((p, i) => { const [bx, by] = bodyAt(p); bolt(c, ax, ay, bx, by, 0.05 - Math.min(i, 5) * 0.004, 1 - k * 0.7); oval(c, bx, by, 0.2 * (1 - k), 0.2 * (1 - k), '#fdf6ff'); ax = bx; ay = by; }); }
-      else if (e.type === 'particle') {
-        net(c, e, k, nets);
+      else if (e.type === 'zap') {
+        const [gx, gy] = [u, v + (e.air ? LIFT : 0)]; if (e.air) bolt(c, gx, gy, u, v, 0.03, 1 - k, GREEN);
+        for (let i = 0; i < 4; i++) { const a = i * 1.57 + Math.random(), r = 0.3 + k * 0.35; bolt(c, u, v, u + Math.cos(a) * r, v + Math.sin(a) * r, 0.026 * (1 - k * 0.5), 1 - k * 0.7, GREEN); }
       } else if (e.type === 'boom') {
         const r = e.size * 1.15 * (0.35 + 0.65 * Math.sqrt(k)); c.globalAlpha = Math.min(1, 1.6 * (1 - k)); oval(c, u, v, r, r * 0.66, '#f2643d'); oval(c, u, v, r * 0.72 * (1 - k * 0.4), r * 0.48 * (1 - k * 0.4), '#ffb545'); oval(c, u, v, r * 0.42 * (1 - k), r * 0.3 * (1 - k), '#fff7ea'); ring(c, u, v + 0.3, r * 1.25, '#fff1e6', 0.07 * (1 - k));
       } else if (e.type === 'kill') texts.push([`+${e.reward}`, u, v - 0.3 - k * 0.7, Math.min(1, 2 * (1 - k))]);
@@ -304,6 +312,7 @@
       const key = `${w.x},${w.y}`, kick = (kicks.get(key) ?? 9) + dt; kicks.set(key, kick);
       drawTower(c, w.type, w.x, w.y, grown(w), kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
     }]);
+    for (const n of g.nets) { const p = n.hop > 0 ? { x: 99, y: 0 } : TD.engine.pointAt(n.dist); list.push([p.x + p.y + 0.15, () => drawNet(c, n)]); }
     for (const b of g.barrels) list.push([b.x + b.y - 0.1, () => {
       const [u, v] = P(b.x, b.y); oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
       if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.56); oval(c, a, d, 0.08, 0.08, '#fff1b8'); oval(c, a, d, 0.047, 0.047, '#ff5f3c'); }

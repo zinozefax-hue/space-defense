@@ -28,7 +28,7 @@
   function create() {
     return {
       money: config.startMoney, lives: config.startLives, wave: 0, status: 'ready', // ready | wave | won | lost
-      time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], barrels: [], events: [], nextId: 1,
+      time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], nets: [], barrels: [], events: [], nextId: 1,
     };
   }
 
@@ -138,13 +138,15 @@
       const better = t.type === 'tesla' ? (a, b) => b.hp - a.hp || b.dist - a.dist : (a, b) => b.dist - a.dist;
       const target = inRange.sort(better)[0];
       if (t.type === 'particle') {
-        // An electric net spreads over the whole range and strikes everyone in it at once; a fuller net strikes harder.
-        const power = s.damage * (1 + s.charge * Math.min(config.netCrowd, inRange.length - 1));
-        g.events.push({ type: 'particle', from: t, x: t.x, y: t.y, range: s.range, caught: inRange.map((e) => ({ x: e.x, y: e.y, air: !!TD.enemies[e.type].air })) });
-        for (const e of inRange) {
-          if (s.weaken >= e.weak) { e.weak = s.weaken; e.weakLeft = 2; }
-          hit(g, e, power);
+        // Balls of electric net hop down to the path and roll along it towards the robots, one for every stretch of path
+        // in range that has someone on it. So everyone in range is rolled over.
+        for (const [from, to] of stretches(t, s.range)) {
+          const there = inRange.filter((e) => e.dist >= from && e.dist <= to);
+          if (!there.length) continue;
+          const lead = Math.max(...there.map((e) => e.dist + TD.enemies[e.type].speed * config.netHop));
+          g.nets.push({ from: { x: t.x, y: t.y }, hop: config.netHop, dist: Math.min(pathLength, lead + 0.4), end: from, damage: s.damage, charge: s.charge, weaken: s.weaken, met: [] });
         }
+        g.events.push({ type: 'particle', from: t, x: t.x, y: t.y });
       } else if (t.type === 'tesla') {
         // Lightning: hits one, then keeps jumping to the nearest enemy it has not touched yet, a little weaker each time.
         const struck = [target], path = [{ x: target.x, y: target.y, air: !!TD.enemies[target.type].air }];
@@ -172,6 +174,31 @@
     }
     t.wait += 1 / s.rate;
     return true;
+  }
+
+  // The parts of the path inside a circle, as [from, to] distances.
+  const STEP = 0.05, steps = Array.from({ length: Math.floor(pathLength / STEP) + 1 }, (_, i) => pointAt(i * STEP));
+  function stretches(t, range) {
+    const out = [];
+    let open = null;
+    steps.forEach((p, i) => {
+      if (near(p, t, range + STEP)) { if (!open) out.push((open = [i * STEP - STEP, 0])); open[1] = i * STEP + STEP; } else open = null;
+    });
+    return out;
+  }
+  function rollNets(g, dt) {
+    for (const n of g.nets) {
+      if (n.hop > 0) { n.hop -= dt; continue; }
+      const before = n.dist;
+      n.dist -= config.netSpeed * dt;
+      for (const e of g.enemies.filter((o) => o.hp > 0 && !n.met.includes(o.id) && o.dist <= before + 0.3 && o.dist >= n.dist - 0.3).sort((a, b) => b.dist - a.dist)) {
+        if (n.weaken >= e.weak) { e.weak = n.weaken; e.weakLeft = 2; }
+        g.events.push({ type: 'zap', x: e.x, y: e.y, air: !!TD.enemies[e.type].air });
+        hit(g, e, n.damage * (1 + n.charge * Math.min(config.netCrowd, n.met.length)));
+        n.met.push(e.id);
+      }
+    }
+    g.nets = g.nets.filter((n) => n.dist > Math.max(0, n.end));
   }
 
   function shoot(g, t, s, from, target, damage) {
@@ -267,6 +294,7 @@
       else if (t.wait === 0) fire(g, t);
     }
     moveShots(g, dt);
+    rollNets(g, dt);
     watchBarrels(g, dt);
     g.enemies = g.enemies.filter((e) => e.hp > 0);
 
@@ -275,6 +303,7 @@
       g.events.push({ type: 'lost' });
     } else if (!g.queue.length && !g.enemies.length) {
       g.shots = [];
+      g.nets = [];
       if (g.wave >= TD.waves.length) {
         g.status = 'won';
         g.events.push({ type: 'won' });

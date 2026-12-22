@@ -7,7 +7,8 @@
     startLives: 20,
     sellShare: 0.7,
     maxLevel: 5,
-    netCrowd: 10, // robots in one electric net that still add to its strength
+    netSpeed: 5, netHop: 0.22, // the rolling net: cells per second, and seconds from the tower to the path
+    netCrowd: 10, // robots one net has rolled over that still add to its strength
     jumpFade: 0.4, // how much of the lightning is left after each jump
     waveBonus: (n) => 20 + n * 5,
     hpScale: (n) => 1.07 ** (n - 1),
@@ -35,7 +36,7 @@
       tracks: ['power', 'rate', 'range', 'split', 'burn'],
     },
     particle: {
-      name: 'חלקיקים', about: 'רשת חשמל על כולם', color: '#2a9464', cost: 75,
+      name: 'חלקיקים', about: 'רשת חשמל מתגלגלת', color: '#2a9464', cost: 75,
       damage: 9, rate: 1.1, range: 2.4,
       tracks: ['power', 'rate', 'range', 'beam', 'weaken'],
     },
@@ -66,7 +67,7 @@
     range: { name: 'טווח', price: 0.4, at: [1, 1.07, 1.14, 1.21, 1.29, 1.38] },
     split: { name: 'פיצול', price: 0.9, at: [0, 1, 2, 3, 4, 5], show: (v) => `עוד ${v} קרניים` },
     burn: { name: 'צריבה', price: 0.6, at: [0, 4, 8, 14, 22, 32], show: (v) => `${v} לשנייה` },
-    beam: { name: 'מטען', price: 0.6, at: [0, 0.02, 0.04, 0.06, 0.09, 0.12], show: (v) => `+${Math.round(v * 100)}% לכל נתפס` }, // the more robots in the net, the stronger it is
+    beam: { name: 'מטען', price: 0.6, at: [0, 0.02, 0.04, 0.06, 0.09, 0.12], show: (v) => `+${Math.round(v * 100)}% לכל נתפס` }, // every robot the net has rolled over makes it stronger for the next
     weaken: { name: 'החלשה', price: 0.8, at: [0, 0.1, 0.2, 0.3, 0.4, 0.5], show: (v) => `נזק +${Math.round(v * 100)}%` },
     blast: { name: 'רדיוס', price: 0.5, at: [0, 0.12, 0.24, 0.38, 0.52, 0.7], show: (v) => `פיצוץ ${(0.9 + v).toFixed(1)}` },
     twin: { name: 'טיל תאום', price: 0.7, at: [0, 0.2, 0.4, 0.6, 0.8, 1], show: (v) => `בעוצמה ${Math.round(v * 100)}%` },
