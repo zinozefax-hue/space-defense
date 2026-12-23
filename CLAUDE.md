@@ -5,7 +5,7 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 
 - Open `index.html` in a browser to play. No packages and no build step; keep it opening by double-click (plain
   scripts, no ES modules).
-- `js/config.js` every number and every on-screen word · `js/engine.js` the rules (no screen) · `js/art.js` fortress and towers · `js/creatures.js` the enemies, all robots, as 3D models · `js/render.js` puts it on screen ·
+- `js/maps.js` the 14 stages and their maps · `js/config.js` every number and every on-screen word · `js/engine.js` the rules (no screen) · `js/art.js` fortress and towers · `js/creatures.js` the enemies, all robots, as 3D models · `js/render.js` puts it on screen ·
   `js/main.js` taps, buttons, clock · `js/sound.js` sounds · `test/` run with `npm test`.
 
 ## Dad's rules for the game
@@ -33,9 +33,11 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - Everything that is not play (pause, save, sound, how to play, restart, save and leave) lives in the three-dots menu; only the speed button stays beside it. The menu stops the clock.
 - The barrel tower does not shoot: it makes explosive barrels during a wave, and the player drags one from the tower with a finger onto the path, where it waits like a mine. A tap on it still opens the upgrades.
 - Leaving (from the menu or the opening screen) closes the app with `window.close()`; where that is refused a goodbye screen explains how to leave.
-- The towers to buy float over the map on the right in half an arc, small and round (about 30% of the area of the big cards they were; Dad found those out of proportion). They must not hide the map: the arc fades while a tower is dragged and is gone while the upgrades are open. Never smaller than 46 pixels, so a finger can pick them.
+- The towers to buy stand at the top, never on the map (Dad), small and round in a gentle arch: under the top bar when the device is upright, inside the top bar when it lies on its side. The touch area is wider than the circle, so a finger can pick them.
+- **Stages and worlds** (Dad): winning opens the next stage, with a completely different map and slightly stronger robots (`STAGE_HP` in `config.js`). Seven maps make a world, then the scenery changes: world 1 is the pink fortress, world 2 is dark space. Maps are in `js/maps.js`, the look of each world is `WORLDS` in `art.js` plus `body[data-world]` in `style.css`. Tests check every map. In a simulation an ordinary player wins about 70% of stage 1 and about 25% of stage 14.
+- Progress on the device: `td-stage` (highest open stage) and `td-stars`. "Choose a stage" on the opening screen goes back to any open one.
 - The opening screen has no instructions (Dad: everyone knows how to play); they are only under "how to play" in the three-dots menu.
 - The game opens zoomed in on the castle, the map as wide as the screen (Dad sent a picture); two fingers still zoom out to the whole map.
 - The sounds of the towers were chosen by Dad (23.12.2026): laser 3, particles 2, missile 1, tesla 1, barrels 4 (`chosen` in `sound.js`). He found synthesized ones too simple, so they are recordings mixed in layers (`sounds/`, sources in `SOURCES.md`, only public domain). The other sounds are recordings too, three to choose from, not yet chosen by him. "Choose sounds" in the three-dots menu still lets each player pick others on their own device.
 - Enemies he rejected: a tower of three cubes and a jet plane. In their place are a carrier with three ball robots in its basket (they jump out when it breaks) and a standing robot with rocket engines on its shoulders.
-- Bosses come only in the last wave (Dad; a test guards this), and the way there is not too hard. In a simulation an ordinary player wins about six games of ten. The bosses are armored, so lasers alone lose; missiles alone, placed perfectly, can still win.
+- Bosses come only in the last wave (Dad; a test guards this), and the way there is not too hard. The bosses are armored, so lasers alone lose; missiles alone, placed perfectly, can still win.

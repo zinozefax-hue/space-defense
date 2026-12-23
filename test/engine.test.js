@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../js/config.js');
+require('../js/maps.js');
 require('../js/engine.js');
 const TD = globalThis.TD;
 const E = TD.engine;
@@ -18,8 +19,8 @@ function runWave(g) {
 
 // Plays the whole game: before each wave spends its money following a shopping list.
 // Cells next to the most path come first.
-function play(list) {
-  const g = E.create();
+function play(list, stage = 1) {
+  const g = E.create(stage);
   const spots = [];
   for (let x = 0; x < TD.map.cols; x++) for (let y = 0; y < TD.map.rows; y++) {
     if (!E.canBuild(g, x, y)) continue;
@@ -86,12 +87,15 @@ test('25 upgrades for every tower, each one changes something, sell gives back 7
   }
 });
 
-test('one path only: it never touches itself, never forks, one way in and one way out', () => {
-  const neighbours = (c) => { const [x, y] = c.split(',').map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => E.pathCells.has(`${x + a},${y + b}`)).length; };
-  const counts = [...E.pathCells].map(neighbours);
-  assert.equal(counts.filter((n) => n === 1).length, 2, 'one start and one end');
-  assert.ok(counts.every((n) => n === 1 || n === 2), 'no forks');
-  assert.equal(E.pathCells.size, E.pathLength + 1, 'no cell is crossed twice');
+test('one path only: it never touches itself, never forks, one way in and one way out, on every map', () => {
+  for (let stage = 1; stage <= TD.stages.length; stage++) {
+    E.create(stage);
+    const neighbours = (c) => { const [x, y] = c.split(',').map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => E.pathCells.has(`${x + a},${y + b}`)).length; };
+    const counts = [...E.pathCells].map(neighbours);
+    assert.equal(counts.filter((n) => n === 1).length, 2, 'one start and one end');
+    assert.ok(counts.every((n) => n === 1 || n === 2), 'no forks');
+    assert.equal(E.pathCells.size, E.pathLength + 1, 'no cell is crossed twice');
+  }
 });
 
 test('every weapon hurts every enemy, on the ground and in the air', () => {
@@ -173,7 +177,40 @@ test('barrels: made only during a wave up to what fits, laid only on the path wi
 });
 
 test('scenery never sits on the path', () => {
-  for (const c of E.blocked) assert.ok(!E.pathCells.has(c), c);
+  for (let stage = 1; stage <= TD.stages.length; stage++) {
+    E.create(stage);
+    for (const c of E.blocked) assert.ok(!E.pathCells.has(c), `stage ${stage}: ${c}`);
+  }
+});
+
+test('stages: seven different maps in every world, and the robots are stronger in each', () => {
+  TD.worlds.forEach((_, w) => assert.equal(TD.stages.filter((s) => s.world === w).length, 7));
+  assert.equal(new Set(TD.stages.map((s) => JSON.stringify(s.map.path))).size, TD.stages.length);
+  assert.equal(TD.config.stageHp.length, TD.stages.length);
+  let before = 0;
+  for (let stage = 1; stage <= TD.stages.length; stage++) {
+    const g = E.create(stage);
+    E.startWave(g);
+    g.queue = [{ type: 'mothership', at: 0 }, { type: 'grunt', at: 999 }];
+    E.step(g, 1 / 60);
+    assert.ok(g.enemies[0].hp > before, `stage ${stage}`);
+    before = g.enemies[0].hp;
+  }
+});
+
+test('every stage can be won by a good player', () => {
+  const list = ['laser', 'laser', 'particle', 'missile', 'up', 'up', 'up', 'tesla', 'up', 'up', 'up', 'up', 'missile', 'up', 'up', 'up', 'up', 'up', 'up', 'up', 'up'];
+  for (let stage = 1; stage <= TD.stages.length; stage++) assert.equal(play(list, stage).status, 'won', `stage ${stage}`);
+});
+
+test('a saved game remembers its stage, and a note from before stages belongs to the first', () => {
+  const note = E.save(E.create(9));
+  E.create(1);
+  assert.equal(E.load(note).stage, 9);
+  assert.equal(TD.map, TD.stages[8].map);
+  delete note.stage;
+  assert.equal(E.load(note).stage, 1);
+  assert.equal(E.load({ ...note, stage: 99 }), null);
 });
 
 test('armor weakens the laser, a blob splits into three', () => {

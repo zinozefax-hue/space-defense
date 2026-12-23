@@ -11,8 +11,17 @@
   let debt = 0;
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-  const readBest = () => { try { return Number(localStorage.getItem('td-best')) || 0; } catch { return 0; } };
-  const saveBest = (n) => { try { if (n > readBest()) localStorage.setItem('td-best', n); } catch { /* private window */ } };
+  // How far the player has come: the highest stage that is open, and the stars of every stage that was won.
+  const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const LAST = TD.stages.length;
+  const reached = () => Math.min(LAST, read('td-stage') || (read('td-best') >= 20 ? 2 : 1)); // whoever won before there were stages has won the first
+  const starsOf = () => read('td-stars') || {};
+  function passed(stage, stars) {
+    try {
+      localStorage.setItem('td-stage', Math.max(reached(), Math.min(LAST, stage + 1)));
+      localStorage.setItem('td-stars', JSON.stringify({ ...starsOf(), [stage]: Math.max(stars, starsOf()[stage] || 0) }));
+    } catch { /* private window */ }
+  }
 
   // The game is written down between waves; leaving in mid-wave comes back to the start of that wave.
   const keep = () => { const note = E.save(game); if (note) try { localStorage.setItem('td-game', JSON.stringify(note)); } catch { /* private window */ } };
@@ -20,7 +29,7 @@
   const pin = () => { keep(); try { const note = localStorage.getItem('td-game'); if (note) localStorage.setItem('td-saved', note); } catch { /* private window */ } };
   const pinned = () => { try { return localStorage.getItem('td-saved'); } catch { return null; } };
   const forget = () => { try { localStorage.removeItem('td-game'); localStorage.removeItem('td-saved'); } catch { /* private window */ } };
-  const kept = () => { try { const g = E.load(JSON.parse(localStorage.getItem('td-game'))); return g && (g.wave || g.towers.length) ? g : null; } catch { return null; } };
+  const kept = () => { try { const g = E.load(JSON.parse(localStorage.getItem('td-game'))); return g && (g.wave || g.towers.length) ? g : null; } catch { return null; } finally { E.enter(game.stage); } };
 
   let toastTimer;
   function toast(message) {
@@ -35,14 +44,12 @@
     const b = el('button', 'card');
     b.dataset.tower = type;
     b.style.setProperty('--tone', t.color);
-    const tag = el('span', 'tag');
-    tag.append(el('b', '', t.name), el('span', 'price', t.cost));
-    b.append(el('canvas'), tag);
+    b.append(el('canvas'), el('b', '', t.name), el('span', 'price', t.cost));
     $('cards').append(b);
   }
 
-  // Their places on the arc: a sixth of a turn up and a sixth down from the middle one.
-  [...$('cards').children].forEach((b, i, all) => { const a = ((i / (all.length - 1)) * 2 - 1) * (Math.PI / 3); b.style.setProperty('--y', (Math.sin(a) / Math.sin(Math.PI / 3)).toFixed(3)); b.style.setProperty('--b', ((1 - Math.cos(a)) * 2).toFixed(3)); });
+  // They stand in a gentle arch: the outer ones a little lower.
+  [...$('cards').children].forEach((b, i, all) => b.style.setProperty('--b', (((i / (all.length - 1)) * 2 - 1) ** 2).toFixed(2)));
 
   function pick(type) {
     if (game.money < TD.towers[type].cost && ui.picked !== type) return toast(T.noMoney);
@@ -105,7 +112,7 @@
   $('cards').addEventListener('click', (e) => { const b = e.target.closest('[data-tower]'); if (b && !(drag && drag.moved)) pick(b.dataset.tower); drag = null; });
   $('cards').addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-tower]');
-    drag = b ? { type: b.dataset.tower, x: e.clientX, y: e.clientY, moved: false, home: b.getBoundingClientRect() } : null;
+    drag = b ? { type: b.dataset.tower, x: e.clientX, y: e.clientY, moved: false } : null;
   });
   addEventListener('pointermove', (e) => {
     if (!drag || !running) return;
@@ -115,21 +122,19 @@
       drag.moved = true;
       if (ui.selected) select(null);
       ui.picked = drag.type;
-      document.body.classList.add('dragging'); // the arc fades, and a tower can also be dropped behind it
       refresh();
     }
     ui.hover = cellOf(e);
   });
   addEventListener('pointerup', (e) => {
     if (!drag || !drag.moved) return;
-    const { x, y } = cellOf(e), h = drag.home, back = e.clientX > h.left && e.clientX < h.right && e.clientY > h.top && e.clientY < h.bottom;
-    if (!back && document.elementFromPoint(e.clientX, e.clientY) === canvas) { if (!E.build(game, ui.picked, x, y)) toast(T.blocked); }
-    document.body.classList.remove('dragging');
+    const { x, y } = cellOf(e);
+    if (document.elementFromPoint(e.clientX, e.clientY) === canvas) { if (!E.build(game, ui.picked, x, y)) toast(T.blocked); }
     ui.picked = ui.hover = null;
     setTimeout(() => { drag = null; }, 0);
     refresh();
   });
-  addEventListener('pointercancel', () => { if (drag) { document.body.classList.remove('dragging'); drag = null; ui.picked = ui.hover = null; refresh(); } });
+  addEventListener('pointercancel', () => { if (drag) { drag = null; ui.picked = ui.hover = null; refresh(); } });
   $('ring').addEventListener('click', (e) => {
     const b = e.target.closest('button'), t = ui.selected;
     if (!b || !t) return;
@@ -266,9 +271,7 @@
   // Really out: the game closes itself. Where the device does not allow that, a goodbye screen says how to leave.
   // What was saved waits for next time; in mid-wave that is the moment before the wave began.
   function leave() {
-    game = TD.game = kept() || E.create();
-    R.clearEffects();
-    speed = 1;
+    adopt(kept() || E.create(game.stage));
     refresh();
     openSheet('bye');
     window.close();
@@ -292,10 +295,10 @@
   function refresh() {
     set('lives', game.lives);
     set('money', game.money);
+    set('stage', T.stage(game.stage));
     set('wave', `${game.wave}/${TD.waves.length}`);
     set('speed', `×${speed}`);
     $('ring').hidden = !ui.selected;
-    document.body.classList.toggle('tuning', !!ui.selected); // the upgrades get the whole screen
     for (const b of $('cards').children) {
       b.classList.toggle('poor', game.money < TD.towers[b.dataset.tower].cost);
       b.classList.toggle('on', ui.picked === b.dataset.tower);
@@ -314,7 +317,10 @@
   }
 
   // ---- full-screen panels
-  function openSheet(kind) {
+  let fromMenu = false; // a game is waiting behind the panel, and "no" goes back to it
+  function openSheet(kind, target = game.stage) { // target: the stage a new game would begin
+    if (kind === 'intro' || kind === 'paused') fromMenu = kind === 'paused';
+    else if (!$('menu').hidden) fromMenu = true;
     running = false;
     ui.held = null;
     hideMenu();
@@ -329,15 +335,33 @@
     if (kind === 'intro') {
       parts.push(row(['grunt', 'drone', 'tank', 'manta', 'blob'], 'enemy'), el('h1', '', T.title));
       const old = kept();
-      if (readBest()) parts.push(el('p', 'best', `${T.best}: ${T.wave} ${readBest()}`));
+      if (reached() > 1) parts.push(el('p', 'best', T.reached(reached(), LAST)));
       const pair = el('div', 'pair');
-      if (old) { parts.push(button(T.carryOn(old.wave + 1), 'main', () => { game = TD.game = old; closeSheet(); })); pair.append(button(T.fresh, 'second', restart)); }
-      else parts.push(button(T.play, 'main', closeSheet));
+      if (old) parts.push(button(T.carryOn(old.stage, old.wave + 1), 'main', () => { adopt(old); closeSheet(); }));
+      else parts.push(button(reached() > 1 ? T.goStage(reached()) : T.play, 'main', () => begin(reached())));
+      if (old || reached() > 1) pair.append(button(T.stages, 'second', () => openSheet('stages')));
       pair.append(button(T.exit, 'second out', leave));
       parts.push(pair);
       if (location.protocol !== 'file:') parts.push(el('small', 'version', T.version(new Date(document.lastModified))));
     } else if (kind === 'paused') {
       parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', () => openSheet('sure')));
+    } else if (kind === 'stages') {
+      const top = reached(), stars = starsOf(), old = kept();
+      parts.push(el('h1', '', T.stages));
+      TD.worlds.forEach((name, world) => {
+        const line = el('div', 'stages');
+        TD.stages.forEach((s, i) => {
+          if (s.world !== world) return;
+          const n = i + 1, b = button('', 'stage', () => (old ? openSheet('sure', n) : begin(n)));
+          b.append(el('b', '', n), el('small', '', n > top ? '' : '★'.repeat(stars[n] || 0) + '☆'.repeat(3 - (stars[n] || 0))));
+          b.disabled = n > top;
+          b.classList.toggle('on', n === top);
+          b.setAttribute('aria-label', T.stage(n));
+          line.append(b);
+        });
+        parts.push(el('h2', '', name), line);
+      });
+      parts.push(button(T.backUp, 'main', () => openSheet('intro')));
     } else if (kind === 'how') {
       const list = el('ul');
       T.help.forEach((h) => list.append(el('li', '', h)));
@@ -359,7 +383,7 @@
       const old = pinned();
       parts.push(el('h1', '', T.quitSure), el('p', '', old ? T.quitBack(JSON.parse(old).wave + 1) : T.quitLost), button(T.sureNo, 'main', closeSheet), button(T.quitYes, 'second', quit));
     } else if (kind === 'sure') {
-      parts.push(el('h1', '', T.sure), el('p', '', T.sureNote), button(T.sureNo, 'main', closeSheet), button(T.sureYes, 'second', restart));
+      parts.push(el('h1', '', T.sure), el('p', '', T.sureNote), button(T.sureNo, 'main', fromMenu ? closeSheet : () => openSheet('intro')), button(T.sureYes, 'second', () => begin(target)));
     } else {
       const won = kind === 'won';
       if (won) {
@@ -368,7 +392,12 @@
         for (let i = 0; i < 3; i++) stars.append(el('span', i < E.stars(game) ? 'on' : '', '★'));
         parts.push(stars);
       } else parts.push(row(['grunt', 'mothership', 'grunt'], 'enemy'));
-      parts.push(el('h1', '', won ? T.won : T.lost), el('p', '', won ? T.wonNote(game.lives) : T.lostNote(game.wave)), button(T.again, 'main', restart));
+      if (!won) parts.push(el('h1', '', T.lost), el('p', '', T.lostNote(game.wave)), button(T.again, 'main', restart), button(T.stages, 'second', () => openSheet('stages')));
+      else {
+        const n = game.stage, more = n < LAST, world = more && TD.stages[n].world !== TD.stages[n - 1].world;
+        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(game.lives)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
+        parts.push(more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('stages')), button(T.sameStage, 'second', restart));
+      }
     }
     box.replaceChildren(...parts);
     $('sheet').dataset.kind = kind;
@@ -376,16 +405,26 @@
     box.querySelector('.main').focus({ preventScroll: true });
   }
   function closeSheet() { $('sheet').hidden = true; running = true; refresh(); }
-  function restart() { forget(); game = E.create(); TD.game = game; R.clearEffects(); speed = 1; select(null); closeSheet(); }
+  // Puts a game on the table: its map, the look of its world, and nothing left over from the one before.
+  function adopt(g) {
+    game = TD.game = g;
+    E.enter(g.stage);
+    ui.selected = ui.picked = ui.hover = ui.held = null;
+    document.body.dataset.world = TD.stages[g.stage - 1].world;
+    speed = 1;
+    R.enter(canvas, g.stage);
+  }
+  function begin(stage) { forget(); adopt(E.create(stage)); closeSheet(); }
+  const restart = () => begin(game.stage);
 
   function handle(e) {
     S.play(e.type, e.kind, e.x === undefined ? 0 : (R.px(e.x, e.y)[0] / R.view.w - 0.5) * 1.2);
     R.addEffect(e);
     if (['build', 'upgrade', 'sell', 'lay', 'waveDone'].includes(e.type)) keep();
-    if (e.type === 'waveDone') { saveBest(e.wave); toast(T.waveDone(e.wave, e.bonus)); }
+    if (e.type === 'waveDone') { toast(T.waveDone(e.wave, e.bonus)); }
     if (e.type === 'build' && E.towerAt(game, e.x, e.y)?.type === 'barrel') toast(T.barrelHint);
     if (e.type === 'boss') toast(T.bossComing(TD.enemies[e.enemy].name));
-    if (e.type === 'won') saveBest(game.wave);
+    if (e.type === 'won') passed(game.stage, E.stars(game));
     if (e.type === 'won' || e.type === 'lost') { forget(); select(null); setTimeout(() => openSheet(e.type), 700); }
   }
 
@@ -431,7 +470,7 @@
   const stayAwake = async () => { try { if (!document.hidden && (!awake || awake.released)) awake = await navigator.wakeLock.request('screen'); } catch { /* not supported */ } };
   document.addEventListener('pointerup', stayAwake);
 
-  TD.game = game;
+  adopt(kept() || E.create(reached())); // the opening screen already shows the place where the play goes on
   layout();
   refresh();
   openSheet(location.hash === '#tones' ? 'tones' : 'intro');

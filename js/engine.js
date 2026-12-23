@@ -1,22 +1,30 @@
 // The rules of the game. No screen, no sound: it only changes `game` and reports `game.events`.
 (function () {
   const TD = (globalThis.TD = globalThis.TD || {});
-  const { map, config } = TD;
+  const { config } = TD;
 
-  const segments = [];
-  let pathLength = 0;
-  const pathCells = new Set();
-  for (let i = 1; i < map.path.length; i++) {
-    const [ax, ay] = map.path[i - 1];
-    const [bx, by] = map.path[i];
-    const length = Math.abs(bx - ax) + Math.abs(by - ay);
-    const dx = Math.sign(bx - ax);
-    const dy = Math.sign(by - ay);
-    segments.push({ ax, ay, dx, dy, length, start: pathLength });
-    for (let k = 0; k <= length; k++) pathCells.add(`${ax + dx * k},${ay + dy * k}`);
-    pathLength += length;
+  // The ground of the current stage. Only one stage is in play at a time.
+  let map, segments, pathLength, pathCells, blocked, place = 0;
+  function enter(stage) {
+    if (stage === place) return;
+    place = stage;
+    map = TD.map = TD.stages[stage - 1].map;
+    segments = [];
+    pathLength = 0;
+    pathCells = new Set();
+    for (let i = 1; i < map.path.length; i++) {
+      const [ax, ay] = map.path[i - 1];
+      const [bx, by] = map.path[i];
+      const length = Math.abs(bx - ax) + Math.abs(by - ay);
+      const dx = Math.sign(bx - ax);
+      const dy = Math.sign(by - ay);
+      segments.push({ ax, ay, dx, dy, length, start: pathLength });
+      for (let k = 0; k <= length; k++) pathCells.add(`${ax + dx * k},${ay + dy * k}`);
+      pathLength += length;
+    }
+    blocked = new Set([...map.decor, ...map.holes].map(([x, y]) => `${x},${y}`));
   }
-  const blocked = new Set([...map.decor, ...map.holes].map(([x, y]) => `${x},${y}`));
+  enter(1);
 
   function pointAt(dist) {
     const d = Math.max(0, Math.min(pathLength, dist));
@@ -25,9 +33,10 @@
     return { x: s.ax + s.dx * k, y: s.ay + s.dy * k, dx: s.dx, dy: s.dy };
   }
 
-  function create() {
+  function create(stage = 1) {
+    enter(stage);
     return {
-      money: config.startMoney, lives: config.startLives, wave: 0, status: 'ready', // ready | wave | won | lost
+      stage, money: config.startMoney + config.stageMoney * (stage - 1), lives: config.startLives, wave: 0, status: 'ready', // ready | wave | won | lost
       time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], barrels: [], events: [], nextId: 1,
     };
   }
@@ -107,7 +116,7 @@
 
   function spawn(g, type, dist) {
     const e = TD.enemies[type];
-    const hp = Math.round(e.hp * config.hpScale(g.wave));
+    const hp = Math.round(e.hp * config.hpScale(g.wave) * config.stageHp[g.stage - 1]);
     const id = g.nextId++;
     const enemy = { id, type, hp, maxHp: hp, dist, weak: 0, weakLeft: 0, burn: 0, burnLeft: 0, call: e.callEvery || 0, hurt: 0, ...pointAt(dist) };
     g.enemies.push(enemy);
@@ -291,11 +300,12 @@
   // Between waves the whole game fits in a small note, so closing the app loses nothing.
   function save(g) {
     if (g.status !== 'ready') return null;
-    return { v: 3, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent, stock }) => ({ type, x, y, up: { ...up }, spent, ...(type === 'barrel' && { stock }) })), barrels: g.barrels.map(({ dist, damage, splash, fire }) => ({ dist, damage, splash, fire })) };
+    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent, stock }) => ({ type, x, y, up: { ...up }, spent, ...(type === 'barrel' && { stock }) })), barrels: g.barrels.map(({ dist, damage, splash, fire }) => ({ dist, damage, splash, fire })) };
   }
   function load(note) {
-    if (!note || note.v !== 3 || !(note.wave < TD.waves.length)) return null;
-    const g = create();
+    const stage = (note && note.stage) || 1; // notes from before there were stages belong to the first
+    if (!note || note.v !== 3 || !(note.wave < TD.waves.length) || !TD.stages[stage - 1]) return null;
+    const g = create(stage);
     for (const t of note.towers) {
       if (!TD.towers[t.type] || !canBuild(g, t.x, t.y)) return null;
       g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0 });
@@ -306,5 +316,5 @@
 
   const stars = (g) => (g.status !== 'won' ? 0 : g.lives >= 18 ? 3 : g.lives >= 10 ? 2 : 1);
 
-  TD.engine = { blocked, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, canLay, layBarrel, stars, pointAt, pathLength, pathCells };
+  TD.engine = { get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, canLay, layBarrel, stars, pointAt };
 })();

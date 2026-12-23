@@ -3,7 +3,8 @@
 // The fortress, towers and creatures are painted once into pictures and reused, so a crowded wave stays smooth on a tablet.
 (function () {
   const TD = (globalThis.TD = globalThis.TD || {});
-  const { map, art: A } = TD;
+  const { art: A } = TD;
+  let map = TD.map;
   const { TAU, K, Z, WALL, P, INK, GOLD, poly, oval, line } = A;
   const LIFT = 0.95; // how high flyers hover
   const FRAMES = 14, TURNS = 16; // pictures per walking cycle, and directions a creature can face
@@ -11,10 +12,19 @@
 
   const view = { hw: 32, x: 0, y: 0, w: 0, h: 0, ratio: 1, fit: 32 };
   let sky = null, fort = null, bakedAt = 0, movedAt = -9, pictures = new Map(), used = 0;
-  // The part of the world the fortress picture covers, cliffs included.
-  const U = { x0: -map.rows - 0.3, x1: map.cols + 0.3, y0: -1.6, y1: (map.cols + map.rows) * K + 4.2 };
-
-  const heart = P(...map.path[map.path.length - 1], 0); // the castle at the end of the path
+  // The part of the world the fortress picture covers, cliffs included; and the castle at the end of the path.
+  let U, heart;
+  function measure() {
+    U = { x0: -map.rows - 0.3, x1: map.cols + 0.3, y0: -1.6, y1: (map.cols + map.rows) * K + 4.2 };
+    heart = P(...map.path[map.path.length - 1], 0);
+  }
+  measure();
+  // Another stage: its own map, and the look of its world.
+  function enter(canvas, stage) {
+    A.setWorld(TD.stages[stage - 1].world);
+    map = TD.map; measure(); layFloor(); NET.key = ''; glide = null; slack = 0; clearEffects();
+    resize(canvas);
+  }
   let slack = 0, glide = null; // while a tower is open the map may slide a little past its edge, to make room around it
   // Slides the map gently until the tower has `w` pixels free on both sides and `h` above and below. No tower: back to normal.
   function focus(tower, w, h) {
@@ -25,10 +35,9 @@
   function follow(dt) { if (!glide) return; const k = Math.min(1, dt * 12); view.x += (glide.x - view.x) * k; view.y += (glide.y - view.y) * k; if (Math.hypot(glide.x - view.x, glide.y - view.y) < 0.4) { view.x = glide.x; view.y = glide.y; glide = null; } }
   function clampCamera() {
     glide = null;
-    const keep = (at, size, lo, hi, free = 0) => { // free: pixels it may slide on, out from behind the towers on the right
-      const a = size - hi * view.hw, b = -lo * view.hw; const mid = (a + b) / 2, [low, high] = a > b ? [mid, mid] : [a, b]; return Math.max(low - slack - free, Math.min(high + slack, at)); };
-    view.x = keep(view.x, view.w, U.x0 - 0.6, U.x1 + 0.6, 110);
-    view.y = keep(view.y, view.h, U.y0 - 0.9, (map.cols + map.rows) * K + 1, view.h > view.w ? view.h * 0.12 : 0);
+    const keep = (at, size, lo, hi) => { const a = size - hi * view.hw, b = -lo * view.hw; const mid = (a + b) / 2, [low, high] = a > b ? [mid, mid] : [a, b]; return Math.max(low - slack, Math.min(high + slack, at)); };
+    view.x = keep(view.x, view.w, U.x0 - 0.6, U.x1 + 0.6);
+    view.y = keep(view.y, view.h, U.y0 - 0.9, (map.cols + map.rows) * K + 1);
   }
   function resize(canvas) {
     const b = canvas.parentElement.getBoundingClientRect();
@@ -39,7 +48,7 @@
     // Start close, with the castle in the middle and the map as wide as the screen.
     const cover = Math.max(view.w / (map.cols + map.rows), view.h / ((map.cols + map.rows) * K));
     view.hw = Math.max(view.fit, 24, Math.min(view.fit * 1.75, cover));
-    view.x = view.w / 2 - heart[0] * view.hw; view.y = view.h * (view.h > view.w ? 0.35 : 0.5) - (heart[1] - 0.4) * view.hw; // upright the towers take the lower right corner
+    view.x = view.w / 2 - heart[0] * view.hw; view.y = view.h / 2 - (heart[1] - 0.4) * view.hw;
     clampCamera();
     sky = document.createElement('canvas'); sky.width = canvas.width; sky.height = canvas.height; A.sky(sky);
     bake();
@@ -133,8 +142,13 @@
   const VIOLET = '#7a4fc9', GREEN = '#1fb27a';
   // The electric net: woven wires lying on the floor of the path, in the shape of the path, wherever a particle tower reaches.
   // All the nets together are one picture; a tower that fires lights up its own part of it.
-  const NET = { key: '', ages: new WeakMap() }, MESH = 0.25, floor = [-map.rows, -1.2, map.cols, (map.cols + map.rows) * K + 0.2];
-  const FLOOR = Array.from({ length: Math.floor(TD.engine.pathLength / MESH) + 1 }, (_, i) => TD.engine.pointAt(i * MESH));
+  const NET = { key: '', ages: new WeakMap() }, MESH = 0.25;
+  let floor, FLOOR;
+  function layFloor() {
+    floor = [-map.rows, -1.2, map.cols, (map.cols + map.rows) * K + 0.2];
+    FLOOR = Array.from({ length: Math.floor(TD.engine.pathLength / MESH) + 1 }, (_, i) => TD.engine.pointAt(i * MESH));
+  }
+  layFloor();
   const spots = new WeakMap(); // the places on the path under one tower's net, nearest first
   function under(w) {
     const range = TD.engine.stats(w.type, w.up).range, old = spots.get(w); if (old && old.range === range) return old;
@@ -303,9 +317,18 @@
   const tile = (x, y, r) => [P(x - r, y - r, WALL), P(x + r, y - r, WALL), P(x + r, y + r, WALL), P(x - r, y + r, WALL)];
 
   function birds(c, t) {
+    if (A.world.night) return rocks(c, t);
     for (let i = 0; i < 7; i++) {
       const s = view.h * (0.011 + (i % 3) * 0.004), x = ((i * 0.23 + t * (0.008 + (i % 3) * 0.003)) % 1.2 - 0.1) * view.w, y = view.h * (0.1 + ((i * 0.37) % 0.75)) + Math.sin(t * 0.6 + i) * 9, w = Math.sin(t * (6 + (i % 3)) + i * 2) * s * 0.9;
-      poly(c, [[x - s * 1.7, y - w], [x - s * 0.5, y - s * 0.3], [x, y], [x + s * 0.5, y - s * 0.3], [x + s * 1.7, y - w], [x + s * 0.4, y + s * 0.35], [x, y + s * 0.65], [x - s * 0.4, y + s * 0.35]], '#7a2456', 0);
+      poly(c, [[x - s * 1.7, y - w], [x - s * 0.5, y - s * 0.3], [x, y], [x + s * 0.5, y - s * 0.3], [x + s * 1.7, y - w], [x + s * 0.4, y + s * 0.35], [x, y + s * 0.65], [x - s * 0.4, y + s * 0.35]], A.world.bird, 0);
+    }
+  }
+
+  // In dark space stones drift by where the first world has birds.
+  function rocks(c, t) {
+    for (let i = 0; i < 9; i++) {
+      const s = view.h * (0.006 + (i % 4) * 0.004), x = ((i * 0.19 + t * (0.003 + (i % 3) * 0.002)) % 1.2 - 0.1) * view.w, y = view.h * (0.08 + ((i * 0.41) % 0.85)), a = t * (0.2 + (i % 3) * 0.1) + i, at = (k, r) => [x + Math.cos(a + k) * s * r, y + Math.sin(a + k) * s * r];
+      poly(c, [at(0, 1.1), at(1, 0.9), at(2, 1.2), at(3, 0.8), at(4.1, 1.1), at(5.2, 0.95)], '#6f6a9c', 0); poly(c, [at(0, 1.1), at(1, 0.9), at(2, 1.2), at(1, 0.1)], '#918cc0', 0);
     }
   }
 
@@ -369,5 +392,5 @@
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * 0.5, size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, focus, follow, resize, pan, zoom, cellAt, towerAt, pathAt, px, draw, addEffect, clearEffects, icon };
+  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, pathAt, px, draw, addEffect, clearEffects, icon };
 })();

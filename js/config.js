@@ -1,5 +1,6 @@
 // All the numbers and words of the game. Change balance or text here, nowhere else.
 (function () {
+  const STAGE_HP = [1, 1.06, 1.07, 1.08, 1.09, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.19, 1.2, 1.21]; // robots' strength in each stage
   const TD = (globalThis.TD = globalThis.TD || {});
 
   TD.config = {
@@ -11,20 +12,9 @@
     jumpFade: 0.4, // how much of the lightning is left after each jump
     waveBonus: (n) => 20 + n * 5,
     hpScale: (n) => 1.07 ** (n - 1),
-  };
-
-  // Grid cells. Enemies walk from the gate (first point) around the fortress and inwards to the keep (last point).
-  TD.map = {
-    cols: 19,
-    rows: 13,
-    path: [[0, 2], [3, 2], [3, 0], [8, 0], [8, 2], [12, 2], [12, 0], [18, 0], [18, 5], [15, 5], [15, 8], [18, 8], [18, 12], [13, 12], [13, 10],
-      [9, 10], [9, 12], [4, 12], [4, 10], [0, 10], [0, 5], [3, 5], [3, 7], [6, 7], [6, 4], [10, 4], [10, 6], [12, 6], [12, 8], [8, 8], [8, 6]],
-    // Scenery, no building there.
-    decor: [[5, 2, 'house'], [10, 1, 'house'], [14, 2, 'house'], [16, 3, 'house'], [17, 6, 'house'], [16, 10, 'house'], [11, 11, 'house'], [6, 10, 'house'], [2, 8, 'house'], [13, 4, 'house'], [5, 5, 'house'],
-      [15, 2, 'pool'], [15, 3, 'pool'], [5, 9, 'pool'], [6, 9, 'pool'], [1, 7, 'pool'], [1, 8, 'pool'],
-      [6, 1, 'tree'], [7, 2, 'tree'], [1, 4, 'tree'], [14, 7, 'tree'], [17, 10, 'tree'], [6, 11, 'tree'], [2, 11, 'tree'], [8, 11, 'tree'], [14, 3, 'tree'], [2, 9, 'tree']],
-    // Missing cells, open sky: they give the fortress its ragged edge.
-    holes: [[0, 0], [1, 0], [0, 1], [10, 0], [0, 11], [0, 12], [1, 12], [2, 12], [11, 12], [12, 12]],
+    // Every stage the robots are a bit tougher, and there is a little more money to begin with.
+    stageHp: STAGE_HP,
+    stageMoney: 10,
   };
 
   // rate = shots per second, range = cells. Every weapon hits ground and flying enemies alike.
@@ -118,7 +108,7 @@
   TD.text = {
     title: 'מגיני החלל',
     help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל חביות נפץ גוררים חבית באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
-    play: 'מתחילים', carryOn: (n) => `ממשיכים מגל ${n}`, fresh: 'משחק חדש', best: 'השיא שלך',
+    play: 'מתחילים', carryOn: (s, n) => `ממשיכים: שלב ${s}, גל ${n}`, goStage: (n) => `מתחילים את שלב ${n}`, stage: (n) => `שלב ${n}`, stages: 'בחירת שלב', reached: (n, of) => `הגעת לשלב ${n} מתוך ${of}`,
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
     sell: 'מכירה', full: 'מלא', upgrades: (n, of) => `${n} מתוך ${of} שדרוגים`,
@@ -128,9 +118,9 @@
     exit: 'יציאה', bye: 'להתראות!', byeNote: 'הטאבלט לא מרשה למשחק לסגור את עצמו. לחיצה על כפתור הבית תוציא אותך, ואפשר לסגור.', byeBack: 'חזרה למשחק',
     sure: 'להתחיל מחדש?', sureNote: 'המשחק הנוכחי יימחק: המגדלים, השדרוגים והמטבעות.', sureYes: 'כן, מתחילים מחדש', sureNo: 'לא, ממשיכים לשחק',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
-    won: 'המבצר ניצל!', wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`,
+    won: (n) => `שלב ${n} הושלם!`, wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ורובוטים קצת יותר חזקים.', nextWorld: (name) => `עולם חדש נפתח: ${name}!`, allDone: 'סיימת את כל השלבים. אלוף החלל!', sameStage: 'שוב השלב הזה', backUp: 'חזרה',
     lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב רשת חלקיקים עם טילים, וטסלה נגד הכבדים.`,
-    again: 'עוד משחק', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
+    again: 'ניסיון נוסף', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,

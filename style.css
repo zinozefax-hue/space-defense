@@ -1,12 +1,14 @@
 @font-face { font-family: Heebo; src: url(fonts/heebo-hebrew-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
 @font-face { font-family: Heebo; src: url(fonts/heebo-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
 
-:root { --ink: #f7dde5; --deep: #dfb9ca; --plum: #fff4f0; --bone: #4a2347; --dim: #7f5475; --gold: #c61f4e; --red: #c4163f; }
+:root { --lit: #ffffff; --sun: #f1bccf; --ink: #f7dde5; --deep: #dfb9ca; --plum: #fff4f0; --bone: #4a2347; --dim: #7f5475; --gold: #c61f4e; --red: #c4163f; }
+body[data-world="1"] { --lit: #5a5299; --sun: #37306a; --ink: #1f1a3f; --deep: #57508c; --plum: #38326a; --bone: #f4eeff; --dim: #b9b1e0; --gold: #d63a92; --red: #ff8fa6; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overscroll-behavior: none; }
 body {
-  display: grid; grid-template: "top" auto "map" minmax(0, 1fr) "start" auto / minmax(0, 1fr); height: 100dvh; overflow: hidden;
+  --bar: 52px;
+  display: grid; grid-template: "top" auto "cards" auto "map" minmax(0, 1fr) "start" auto / minmax(0, 1fr); height: 100dvh; overflow: hidden;
   background: var(--ink); color: var(--bone); font: 500 15px/1.25 Heebo, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
@@ -14,10 +16,12 @@ button { font: inherit; color: inherit; border: 0; border-radius: 10px; backgrou
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 
-header { grid-area: top; display: flex; align-items: center; gap: 16px; padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+header { grid-area: top; min-height: var(--bar); display: flex; align-items: center; gap: 16px; padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
 .stat { display: flex; align-items: center; gap: 5px; }
 .stat svg { width: 20px; height: 20px; }
 .stat b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.place { display: grid; gap: 0; line-height: 1.1; white-space: nowrap; }
+.place small { font-size: 13px; font-weight: 700; color: var(--dim); }
 .tools { display: flex; gap: 6px; margin-inline-start: auto; }
 .tools button { width: 44px; height: 40px; display: grid; place-items: center; font-weight: 800; }
 .tools svg { width: 22px; height: 22px; }
@@ -41,7 +45,7 @@ main { grid-area: map; position: relative; min-height: 0; overflow: hidden; }
 #field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #toast {
   position: absolute; top: 12px; left: 50%; transform: translate(-50%, -8px); max-width: 92%; padding: 8px 16px; border-radius: 10px;
-  background: var(--bone); color: #fff4f0; font-weight: 700; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none;
+  background: #4a2347; color: #fff4f0; font-weight: 700; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none;
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
@@ -51,27 +55,16 @@ footer, footer section { display: contents; }
 #start small { font-size: 13px; line-height: 1.1; font-weight: 600; }
 #start:disabled { background: var(--plum); color: var(--bone); cursor: default; }
 
-/* The towers float over the map, small and round, in half an arc on the right: the middle one at the edge, the outer ones leaning in
-   over the empty sky. --d is the size of one, --span the height of the arc, --bow how far it bends. */
-#cards {
-  --d: clamp(46px, min(9.5vh, 12vw), 84px); --span: min(100% - var(--d) - 34px, var(--d) * 6); --bow: clamp(44px, 15vmin, 130px); --mid: 50%;
-  grid-area: map; position: relative; pointer-events: none; transition: opacity .16s;
-}
-/* Upright: the arc sits low, over the cliffs, where the map leaves room. */
-@media (orientation: portrait) { #cards { --span: calc(var(--d) * 5.4); --mid: calc(100% - var(--span) / 2 - var(--d) / 2 - 16px); } }
-.dragging #cards { opacity: .25; }
-.tuning #cards { opacity: 0; visibility: hidden; }
 .card, .track { display: grid; justify-items: center; align-content: center; gap: 1px; padding: 2px; border: 2px solid transparent; min-width: 0; line-height: 1.15; }
-.card {
-  position: absolute; top: calc(var(--mid) + var(--y) * var(--span) / 2 - 6px); right: calc(max(10px, env(safe-area-inset-right)) + 14px + var(--b) * var(--bow)); transform: translateY(-50%);
-  width: var(--d); height: var(--d); padding: 0; border-radius: 50%; pointer-events: auto; background: rgba(255, 244, 240, .88); box-shadow: 0 3px 10px rgba(84, 34, 96, .28);
-}
-.dragging .card { pointer-events: none; }
-.card canvas { width: calc(var(--d) * .84); height: calc(var(--d) * .84); margin-top: calc(var(--d) * -.1); }
-.card .tag { position: absolute; top: calc(100% - var(--d) * .2); left: 50%; transform: translateX(-50%); display: flex; gap: 5px; padding: 1px 8px; border-radius: 9px; background: var(--plum); white-space: nowrap; font-size: clamp(11px, calc(var(--d) * .17), 14px); box-shadow: 0 1px 4px rgba(84, 34, 96, .25); }
-.card .tag b { font-size: inherit; font-weight: 700; letter-spacing: -.02em; }
+/* The towers to buy stand above the map, never on it: small, round, in a gentle arch. --d is the size of one. */
+#cards { --d: clamp(38px, 8.4vmin, 62px); --bow: 8px; grid-area: cards; display: flex; justify-content: center; gap: clamp(0px, 1.6vw, 14px); padding: 2px 4px calc(var(--bow) + 7px); }
+.card { position: relative; top: calc(var(--b) * var(--bow)); flex: 0 1 auto; width: calc(var(--d) + 34px); height: calc(var(--d) + 12px); padding: 0; border: 0; background: none; align-content: start; }
+.card canvas { width: var(--d); height: var(--d); padding: calc(var(--d) * .07); border: 2px solid transparent; border-radius: 50%; background: var(--plum); }
+.card b { position: absolute; bottom: 0; padding: 0 6px; border-radius: 8px; background: var(--plum); font-weight: 700; font-size: clamp(10.5px, calc(var(--d) * .22), 13.5px); line-height: 1.35; letter-spacing: -.02em; white-space: nowrap; }
+.card .price { position: absolute; top: 0; left: calc(50% - var(--d) * .5 - 11px); padding: 0 5px; border-radius: 8px; background: #ffd978; color: #4a2347; font-size: clamp(11px, calc(var(--d) * .23), 14px); line-height: 1.4; }
+.card.on canvas { border-color: var(--tone); background: var(--lit); }
+.card.poor .price { background: var(--deep); color: var(--red); }
 .track b { font-weight: 800; font-size: 14px; white-space: nowrap; }
-.card.on { border-color: var(--tone); background: #ffffff; }
 .price { font-weight: 800; color: var(--bone); font-variant-numeric: tabular-nums; }
 .full { font-weight: 700; color: var(--tone); }
 .poor .price { color: var(--red); }
@@ -87,7 +80,7 @@ footer, footer section { display: contents; }
   border-color: var(--tone); border-radius: 16px; box-shadow: 0 5px 14px rgba(84, 34, 96, .32); padding: 1px 2px 2px; gap: 1px; line-height: 1.05;
 }
 #ring.opening .track { animation: pop .16s ease-out backwards; }
-#ring .poor { background: #f3e1e4; }
+#ring .poor { background: color-mix(in srgb, var(--plum) 80%, var(--deep)); }
 #ring #sell { border-color: var(--deep); }
 @keyframes pop { from { transform: translate(calc(var(--x) * -50px), calc(var(--y) * -50px)) scale(.4); opacity: 0; } }
 
@@ -101,11 +94,19 @@ footer, footer section { display: contents; }
 #sheet h2 { font-size: 18px; font-weight: 800; margin-bottom: -8px; }
 .tones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #sheet .tone { height: 46px; font-size: 16px; font-weight: 700; border: 2px solid transparent; }
-#sheet .tone.on { border-color: var(--gold); background: #fff; color: var(--gold); }
+#sheet .tone.on { border-color: var(--gold); background: var(--lit); color: var(--gold); }
+body[data-world="1"] #sheet .tone.on { color: #fff; }
+body[data-world="1"] #sheet .best { color: #ff9ad2; }
+.stages { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+#sheet .stage { display: grid; align-content: center; height: 56px; padding: 0; border: 2px solid transparent; }
+#sheet .stage b { font-size: 20px; line-height: 1.1; }
+#sheet .stage small { font-size: 11px; line-height: 1; color: #e79a1e; letter-spacing: -.05em; min-height: 11px; }
+#sheet .stage.on { border-color: var(--gold); }
+#sheet .stage:disabled { opacity: .4; cursor: default; }
 #sheet .best { color: var(--gold); font-weight: 700; }
 .pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .version { color: var(--dim); text-align: center; font-size: 13px; }
-.parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: #f1bccf; }
+.parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: var(--sun); }
 
 @media (max-width: 420px) { #ring { --w: 76px; } header { gap: 12px; padding-inline: 10px; } .tools button { width: 42px; } }
 @media (max-width: 350px) { #sheet .tone { font-size: 14px; padding: 0; } #ring { --w: 71px; --rx: 83px; } }
@@ -113,10 +114,13 @@ footer, footer section { display: contents; }
 .stars { display: flex; gap: 6px; font-size: 54px; line-height: 1; color: var(--deep); }
 .stars .on { color: #e79a1e; }
 
-/* Wide screens: the wave button sits in the free middle of the top bar, so the map gets the whole screen. */
+/* Wide screens: the towers and the wave button share the top bar, so the map gets all the rest. */
 @media (orientation: landscape) {
-  #start { position: fixed; top: max(5px, env(safe-area-inset-top)); left: 122px; right: 224px; width: auto; max-width: 340px; height: 42px; margin: 0 auto; }
-  #start small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  body { --bar: 62px; --right: 232px; grid-template: "top" auto "map" minmax(0, 1fr) / minmax(0, 1fr); }
+  #cards { --d: clamp(36px, 6.6vh, 54px); --bow: 4px; grid-area: top; justify-self: start; align-self: center; margin-right: calc(var(--right) + env(safe-area-inset-right)); padding: 0; margin-top: calc(var(--bow) * -1); gap: clamp(0px, .5vw, 10px); }
+  .card { width: calc(var(--d) + 27px); }
+  #start { grid-area: top; justify-self: end; align-self: center; margin: 0; margin-left: calc(120px + env(safe-area-inset-left)); height: 44px; width: min(360px, calc(100vw - var(--right) - 136px - 5 * (clamp(36px, 6.6vh, 54px) + 27px + clamp(0px, .5vw, 10px)))); flex-direction: column; gap: 0; padding: 0 6px; }
+  #start small { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
 }
 /* Tablets: bigger buttons and text for fingers. */
 @media (min-width: 600px) and (min-height: 700px) {
@@ -131,13 +135,15 @@ footer, footer section { display: contents; }
   .pips i { width: 12px; height: 7px; }
   #ring { --rx: 134px; --ry: 124px; --w: 110px; --h: 86px; }
 }
-@media (min-width: 600px) and (min-height: 700px) and (orientation: landscape) { #start { left: 144px; right: 270px; height: 48px; max-width: 400px; } }
+@media (min-width: 600px) and (min-height: 700px) and (orientation: landscape) { body { --bar: 76px; --right: 278px; } #start { margin-left: 140px; height: 54px; } }
 /* A phone on its side. */
 @media (max-height: 500px) and (orientation: landscape) {
   header { padding-block: 3px; }
-  #start { top: 3px; height: 40px; gap: 7px; }
+  body { --bar: 54px; --right: 200px; }
+  header { gap: 10px; }
+  #start { height: 40px; }
   #start b { font-size: 15px; }
-  #start small { font-size: 12px; }
+  #start small { font-size: 11px; }
   #ring { --ry: 91px; --h: 64px; }
   #menu-list { width: 330px; }
   #menu-list { padding-block: 2px; }
