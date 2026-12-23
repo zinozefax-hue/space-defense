@@ -316,10 +316,8 @@
       for (const type of types) { const c = el('canvas'); r.append(c); requestAnimationFrame(() => R.icon(c, name, type)); }
       return r;
     };
-    const helpList = () => { const list = el('ul'); T.help.forEach((h) => list.append(el('li', '', h))); return list; };
     if (kind === 'intro') {
-      parts.push(row(['grunt', 'drone', 'tank', 'manta', 'blob'], 'enemy'), el('h1', '', T.title), el('p', '', T.intro));
-      parts.push(helpList());
+      parts.push(row(['grunt', 'drone', 'tank', 'manta', 'blob'], 'enemy'), el('h1', '', T.title));
       const old = kept();
       if (readBest()) parts.push(el('p', 'best', `${T.best}: ${T.wave} ${readBest()}`));
       const pair = el('div', 'pair');
@@ -331,7 +329,9 @@
     } else if (kind === 'paused') {
       parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', () => openSheet('sure')));
     } else if (kind === 'how') {
-      parts.push(el('h1', '', T.how), helpList(), button(T.back, 'main', closeSheet));
+      const list = el('ul');
+      T.help.forEach((h) => list.append(el('li', '', h)));
+      parts.push(el('h1', '', T.how), list, button(T.back, 'main', closeSheet));
     } else if (kind === 'bye') {
       parts.push(el('h1', '', T.bye), el('p', '', T.byeNote), button(T.byeBack, 'main', () => openSheet('intro')));
     } else if (kind === 'quit') {

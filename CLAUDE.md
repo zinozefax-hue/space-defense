@@ -34,3 +34,4 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - The barrel tower does not shoot: it makes explosive barrels during a wave, and the player drags one from the tower with a finger onto the path, where it waits like a mine. A tap on it still opens the upgrades.
 - Leaving (from the menu or the opening screen) closes the app with `window.close()`; where that is refused a goodbye screen explains how to leave.
 - The tower cards must be big and fill the whole width on every screen, tablets lying down with a low screen included.
+- The opening screen has no instructions (Dad: everyone knows how to play); they are only under "how to play" in the three-dots menu.
