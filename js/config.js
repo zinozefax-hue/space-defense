@@ -87,11 +87,11 @@
     mini: { name: 'כדורונים', hp: 22, speed: 1.75, armor: 0, reward: 2, harm: 1, size: 0.18 },
     drone: { name: 'רחפנים', hp: 30, speed: 2, armor: 0, reward: 5, harm: 1, size: 0.27, air: true },
     manta: { name: 'רובוטי סילון', hp: 125, speed: 1.31, armor: 2, reward: 12, harm: 2, size: 0.42, air: true },
-    crusher: { name: 'ענק הברזל', hp: 1500, speed: 0.56, armor: 6, reward: 150, harm: 10, size: 0.62, boss: true },
-    mothership: { name: 'המפעל המעופף', hp: 2100, speed: 0.5, armor: 6, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
+    crusher: { name: 'ענק הברזל', hp: 800, speed: 0.56, armor: 8, reward: 150, harm: 10, size: 0.62, boss: true },
+    mothership: { name: 'המפעל המעופף', hp: 1200, speed: 0.5, armor: 9, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
   };
 
-  // [enemy, how many, seconds between them, seconds from the start of the wave]
+  // [enemy, how many, seconds between them, seconds from the start of the wave]. Bosses come only in the last wave.
   TD.waves = [
     [['grunt', 8, 1.2, 0]],
     [['grunt', 8, 1, 0], ['drone', 5, 1, 5]],
@@ -102,14 +102,14 @@
     [['manta', 7, 1.6, 0], ['scout', 12, 0.6, 4]],
     [['grunt', 26, 0.45, 0], ['tank', 5, 2, 4]],
     [['blob', 10, 1.1, 0], ['manta', 6, 1.6, 4]],
-    [['grunt', 14, 0.6, 0], ['crusher', 1, 1, 5], ['drone', 14, 0.7, 8]],
+    [['grunt', 18, 0.6, 0], ['tank', 5, 2, 5], ['drone', 14, 0.7, 8]],
     [['scout', 30, 0.35, 0], ['manta', 6, 1.4, 4]],
     [['tank', 12, 1.2, 0], ['drone', 18, 0.5, 4]],
     [['blob', 16, 0.8, 0], ['scout', 14, 0.5, 6]],
     [['manta', 18, 0.9, 0]],
     [['tank', 14, 1, 0], ['blob', 10, 1.2, 4], ['drone', 16, 0.6, 8]],
     [['drone', 40, 0.3, 0], ['grunt', 24, 0.45, 3]],
-    [['crusher', 2, 7, 0], ['scout', 24, 0.5, 4]],
+    [['grunt', 30, 0.4, 0], ['tank', 12, 1.2, 3], ['scout', 24, 0.5, 6]],
     [['manta', 18, 0.8, 0], ['tank', 14, 1, 3]],
     [['blob', 22, 0.7, 0], ['manta', 14, 1, 4], ['scout', 24, 0.4, 8]],
     [['tank', 10, 1, 0], ['mothership', 1, 1, 6], ['manta', 12, 1.6, 10], ['blob', 12, 1.6, 12], ['crusher', 1, 1, 22]],
@@ -122,7 +122,8 @@
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
     sell: 'מכירה', full: 'מלא', upgrades: (n, of) => `${n} מתוך ${of} שדרוגים`,
-    pause: 'עצירה', sound: (on) => (on ? 'צליל פועל' : 'צליל כבוי'), how: 'איך משחקים', tones: 'צלילי המגדלים', tonesNote: 'נוגעים בצליל כדי לשמוע אותו. האחרון שנגעת בו הוא הצליל של המגדל.', back: 'חזרה למשחק',
+    pause: 'עצירה', sound: (on) => (on ? 'צליל פועל' : 'צליל כבוי'), how: 'איך משחקים', tones: 'בחירת צלילים', tonesNote: 'נוגעים בצליל כדי לשמוע אותו. האחרון שנגעת בו הוא זה שיישמע במשחק.',
+    toneNames: { kill: 'רובוט מתפרק', leak: 'רובוט פגע בטירה', build: 'בניית מגדל', upgrade: 'שדרוג', boss: 'הבוס מגיע', waveDone: 'סוף גל', won: 'ניצחון', lost: 'הפסד' }, back: 'חזרה למשחק',
     save: 'שמירה', saved: 'המשחק נשמר', leave: 'שמירה ויציאה', quit: 'יציאה בלי שמירה', quitSure: 'לצאת בלי לשמור?', quitYes: 'כן, יוצאים', quitLost: 'המשחק הזה יימחק, ובפעם הבאה מתחילים מהתחלה.', quitBack: (n) => `המשחק יחזור לשמירה האחרונה שלך, לפני גל ${n}. מה שעשית מאז יימחק.`, midWave: (n) => `ההמשך יהיה מתחילת גל ${n}`,
     exit: 'יציאה', bye: 'להתראות!', byeNote: 'הטאבלט לא מרשה למשחק לסגור את עצמו. לחיצה על כפתור הבית תוציא אותך, ואפשר לסגור.', byeBack: 'חזרה למשחק',
     sure: 'להתחיל מחדש?', sureNote: 'המשחק הנוכחי יימחק: המגדלים, השדרוגים והמטבעות.', sureYes: 'כן, מתחילים מחדש', sureNo: 'לא, ממשיכים לשחק',

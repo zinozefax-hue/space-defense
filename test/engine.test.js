@@ -230,3 +230,9 @@ test('balance: a mixed defence wins, a one-trick defence does not', () => {
   assert.equal(out.barrelOnly.status, 'lost');
   assert.equal(out.withBarrels.status, 'won');
 });
+
+test('bosses come only in the last wave', () => {
+  const has = TD.waves.map((w) => w.some(([type]) => TD.enemies[type].boss));
+  assert.equal(has.pop(), true);
+  assert.ok(!has.includes(true));
+});

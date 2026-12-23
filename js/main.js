@@ -341,7 +341,7 @@
         const mark = () => [...line.children].forEach((b, i) => { b.classList.toggle('on', S.chosen[type] === i); b.setAttribute('aria-pressed', String(S.chosen[type] === i)); });
         list.forEach((name, i) => line.append(button(`${i + 1}. ${name}`, 'tone', () => { S.choose(type, i); mark(); })));
         mark();
-        parts.push(el('h2', '', TD.towers[type].name), line);
+        parts.push(el('h2', '', TD.towers[type]?.name || T.toneNames[type]), line);
       }
       // Opened by its own link (#tones): back goes to the opening screen, so a kept game is not lost.
       parts.push(button(T.back, 'main', () => { if (location.hash !== '#tones') return closeSheet(); history.replaceState(null, '', location.pathname); openSheet('intro'); }));
