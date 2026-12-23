@@ -32,7 +32,7 @@
   const LOUD = { laser: 0.4, particle: 0.6, missile: 0.5, 'missile-hit': 0.75, tesla: 0.75, barrel: 1.1 };
   // Opened as a plain file the recordings cannot be read; then a simple tone stands in for them.
   const PLAIN = { laser: [['sine', 1300, 380, 0.13, 0.08]], particle: [['sine', 150, 62, 0.4, 0.16]], missile: [['sine', 700, 1500, 0.38, 0.035]], 'missile-hit': [['sine', 160, 48, 0.28, 0.24]], tesla: [['triangle', 660, 90, 0.3, 0.1]], barrel: [['sine', 320, 45, 0.35, 0.32]] };
-  const chosen = Object.fromEntries(Object.keys(CHOICES).map((t) => [t, 0]));
+  const chosen = { laser: 2, particle: 1, missile: 0, tesla: 0, barrel: 3 }; // Dad's choice, counted from 0; a player can pick others on their own device
   try { const kept = JSON.parse(localStorage.getItem('td-sounds')) || {}; for (const t in chosen) if (CHOICES[t][kept[t]]) chosen[t] = kept[t]; } catch { /* nothing kept */ }
 
   const tapes = {}; // file name: the recording, 'none' when it cannot be read, or the wait for it
