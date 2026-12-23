@@ -68,9 +68,9 @@
     plate(0, 0, w, h, 0.01, NIGHT, up); for (const [a, b, hw, hh] of marks) plate(a * w, b * h, hw * w, hh * h, 0.02, glow, up + 0.03);
   }
   // Another model inside this one: smaller, turned and moved up
-  function place(m, build, p, s, dx, dz, yaw) {
+  function place(m, build, p, s, dx, dy, dz, yaw) {
     const inner = [], co = Math.cos(yaw) * s, si = Math.sin(yaw) * s, first = (m.part || 0) + 1; build(inner, p);
-    for (const f of inner) m.push({ ...f, part: f.part + first, up: (f.up || 0) * s, p: f.p.map(([x, y, z]) => [x * co - y * si + dx, x * si + y * co, z * s + dz]) });
+    for (const f of inner) m.push({ ...f, part: f.part + first, up: (f.up || 0) * s, p: f.p.map(([x, y, z]) => [x * co - y * si + dx, x * si + y * co + dy, z * s + dz]) });
     m.part = first + (inner.part || 0);
   }
   const crown = (m, [x, y, z], r, n = 6) => { limb(m, [x, y, z], [x, y, z + r * 0.45], r, r * 1.08, GOLD, 8); for (let i = 0; i < n; i++) { const a = (i / n) * TAU, u = x + Math.cos(a) * r * 0.9, v = y + Math.sin(a) * r * 0.9; limb(m, [u, v, z + r * 0.4], [u + Math.cos(a) * r * 0.2, v + Math.sin(a) * r * 0.2, z + r * 1.4], r * 0.3, 0, GOLD, 4); } };
@@ -115,14 +115,24 @@
     const open = 0.1 + Math.abs(s) * 0.14; limb(m, [0, 1.02, 1.3 + b], [0.14, 1.08, 0.98 + b], 0.15, 0.15, STEEL, 7); limb(m, [0, 1.08, 0.92 + b], [0.5, 1.08, 0.9 + b], 0.24, 0.3, PLUM, 9); limb(m, [0.48, 1.08, 0.9 + b], [0.58, 1.08, 0.9 + b], 0.33, 0.33, GOLD, 9);
     for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.5, y = Math.cos(a), z = Math.sin(a), q = 0.2 + open; limb(m, [0.56, 1.08 + y * 0.2, 0.9 + b + z * 0.2], [0.82, 1.08 + y * q, 0.9 + b + z * q], 0.1, 0.09, NIGHT, 5); limb(m, [0.8, 1.08 + y * q, 0.9 + b + z * q], [1.14, 1.08 + y * open * 0.4, 0.9 + b + z * open * 0.4], 0.1, 0, STEEL, 5); }
   }
-  // Little cube robot; three of them stacked make the one that falls apart
-  function cube(m, p, tip = true) {
-    for (const k of [-1, 1]) { const s = Math.sin(p) * k, up = Math.max(0, Math.cos(p) * k) * 0.14; limb(m, [0, k * 0.32, 0.42], [s * 0.2, k * 0.32, 0.12 + up], 0.12, 0.12, STEEL); box(m, [s * 0.2 + 0.06, k * 0.32, 0.08 + up], [0.26, 0.19, 0.08], NIGHT, { top: 0.8 }); limb(m, [0, k * 0.6, 0.95], [0, k * 0.76, 0.95], 0.16, 0.14, STEEL, 8); chain(m, [[0, k * 0.78, 0.95], [0.12 - s * 0.2, k * 0.86, 0.68], [0.34 - s * 0.2, k * 0.8, 0.62]], 0.08, NIGHT, 5); }
-    box(m, [0, 0, 0.95], [0.6, 0.6, 0.55], ROSE, { top: 0.95 }); box(m, [0, 0, 0.5], [0.64, 0.64, 0.09], PLUM); lens(m, [0.6, 0, 1.06], 0.32, GLOW); for (const k of [-1, 0, 1]) disc(m, [0.61, k * 0.2, 0.66], [1, 0, 0], 0.055, GOLD, 6);
-    for (const z of [0.85, 1.0, 1.15]) lift(m, 0.04, () => face(m, [[-0.605, 0.3, z], [-0.605, -0.3, z], [-0.605, -0.3, z + 0.07], [-0.605, 0.3, z + 0.07]], NIGHT, true));
-    if (tip) { limb(m, [0, 0, 1.48], [0, 0, 1.76], 0.05, 0.04, NIGHT, 5); egg(m, [0, 0, 1.84], [0.12, 0.12, 0.12], GOLD, { n: 7, k: 4 }); } else box(m, [0, 0, 1.54], [0.4, 0.4, 0.06], GOLD);
+  // Little ball robot: one eye, two quick feet. Without feet it sits in the basket of the carrier.
+  function ball(m, p, feet = true) {
+    const z = feet ? 0.92 + Math.abs(Math.cos(p)) * 0.05 : 0.6;
+    if (feet) for (const k of [-1, 1]) { const x = Math.sin(p) * k * 0.3, up = Math.max(0, Math.cos(p) * k) * 0.16; limb(m, [0, k * 0.28, 0.5], [x, k * 0.32, 0.14 + up], 0.1, 0.1, STEEL); box(m, [x + 0.07, k * 0.32, 0.08 + up], [0.25, 0.17, 0.08], NIGHT, { top: 0.75 }); }
+    egg(m, [0, 0, z], [0.6, 0.6, 0.56], ROSE, { n: 10, k: 6 }); limb(m, [0, 0, z - 0.06], [0, 0, z + 0.06], 0.635, 0.635, BONE, 12);
+    lens(m, [0.52, 0, z + 0.08], 0.29, GLOW, [1, 0, 0.16]);
+    for (const k of [-1, 1]) limb(m, [0, k * 0.54, z], [0, k * 0.72, z], 0.19, 0.14, GOLD, 8);
+    limb(m, [-0.05, 0, z + 0.5], [-0.1, 0, z + 0.8], 0.04, 0.03, NIGHT, 4); egg(m, [-0.1, 0, z + 0.86], [0.1, 0.1, 0.1], GOLD, { n: 6, k: 4 });
   }
-  const stack = (m, p) => { for (let i = 0; i < 3; i++) place(m, (q, t) => cube(q, t, i === 2), p + i * 2.1, 0.64, Math.sin(p + i) * 0.03 * i, i * 0.97, Math.sin(p + i * 1.7) * 0.16 * i); };
+  // Carrier: a strong walker with a basket, and three ball robots riding in it. They jump out when it breaks.
+  function carrier(m, p) {
+    const s = Math.sin(p), c = Math.cos(p), b = Math.abs(c) * 0.06;
+    for (const k of [-1, 1]) { const x = s * k * 0.34, up = Math.max(0, c * k) * 0.18, knee = [x * 0.5 + 0.12, k * 0.36, 0.46 + up * 0.6]; limb(m, [0, k * 0.32, 0.78 + b], knee, 0.14, 0.14, STEEL); limb(m, knee, [x, k * 0.38, 0.16 + up], 0.15, 0.21, CORAL, 7); box(m, [x + 0.09, k * 0.38, 0.1 + up], [0.32, 0.21, 0.1], NIGHT, { top: 0.75 }); }
+    box(m, [0, 0, 0.8 + b], [0.4, 0.46, 0.08], NIGHT); box(m, [0, 0, 1.14 + b], [0.56, 0.6, 0.27], CORAL, { top: 1.25 }); box(m, [0, 0, 1.45 + b], [0.76, 0.81, 0.06], GOLD, { caps: NIGHT });
+    screen(m, [0.72, 0, 1.15 + b], 0.42, 0.15, GLOW, [[0, 0, 0.8, 0.42]], 0.14);
+    for (const k of [-1, 1]) { const w = -s * k * 0.16; egg(m, [0, k * 0.8, 1.22 + b], [0.2, 0.17, 0.2], GOLD, { n: 8, k: 4 }); limb(m, [0, k * 0.86, 1.16 + b], [w + 0.06, k * 0.94, 0.84 + b], 0.09, 0.09, STEEL); limb(m, [w + 0.06, k * 0.94, 0.86 + b], [w + 0.4, k * 0.9, 0.74 + b], 0.13, 0.17, CORAL, 7); limb(m, [w + 0.4, k * 0.9, 0.74 + b], [w + 0.52, k * 0.9, 0.72 + b], 0.13, 0.1, NIGHT, 6); }
+    [[-0.36, 0], [0.24, -0.38], [0.24, 0.38]].forEach(([x, y], i) => place(m, (q, t) => ball(q, t, false), p, 0.6, x, y, 1.4 + b + Math.abs(Math.sin(p + i * 2.1)) * 0.07, Math.sin(p + i * 1.7) * 0.25));
+  }
   // Quadcopter with a camera eye
   function copter(m, p) {
     for (const [x, y] of [[0.8, 0.8], [0.8, -0.8], [-0.8, 0.8], [-0.8, -0.8]]) {
@@ -133,17 +143,20 @@
     limb(m, [0, 0, 0.58], [0, 0, 0.86], 0.38, 0.6, CRIM, 8); limb(m, [0, 0, 0.86], [0, 0, 0.94], 0.64, 0.64, NIGHT, 8); limb(m, [0, 0, 0.94], [0, 0, 1.18], 0.58, 0.32, CRIM, 8); limb(m, [0, 0, 1.18], [0, 0, 1.26], 0.2, 0.16, GOLD, 8);
     lens(m, [0.46, 0, 0.78], 0.26, EMBER, [1, 0, 0]); for (const k of [-1, 1]) { chain(m, [[0, k * 0.3, 0.62], [0.02, k * 0.46, 0.3]], 0.05, STEEL, 5); limb(m, [-0.3, k * 0.47, 0.26], [0.36, k * 0.47, 0.26], 0.05, 0.05, NIGHT, 5); } limb(m, [0.1, 0, 0.56], [0.5, 0, 0.44], 0.08, 0.06, NIGHT, 6);
   }
-  // Jet robot: swept wings, two engines
-  function jet(m, p) {
-    const z = 0.85, r = Math.sin(p) * 0.05;
-    limb(m, [-0.75, 0, z], [0.45, 0, z], 0.27, 0.27, PLUM, 8); limb(m, [0.45, 0, z], [1.35, 0, z - 0.05], 0.27, 0.05, ROSE, 8); limb(m, [1.33, 0, z - 0.05], [1.6, 0, z - 0.06], 0.03, 0.02, GOLD, 4);
-    box(m, [0.38, 0, z + 0.27], [0.3, 0.18, 0.12], PLUM, { top: 0.7 }); screen(m, [0.67, 0, z + 0.27], 0.17, 0.09, GLOW, [[0, 0, 0.85, 0.6]], 0.12);
+  // Rocket robot: flies standing up, on two big shoulder engines and a small one below
+  function rocketeer(m, p) {
+    const z = Math.sin(p) * 0.05, w = Math.cos(p) * 0.04;
+    flame(m, [-0.04, 0, 0.42 + z], [-0.16, 0, -0.4], 0.14, p + 1); limb(m, [-0.04, 0, 0.42 + z], [0, 0, 0.6 + z], 0.21, 0.14, NIGHT, 8); limb(m, [0, 0, 0.58 + z], [0, 0, 0.84 + z], 0.2, 0.28, STEEL, 8);
+    limb(m, [0, 0, 0.84 + z], [0.03, 0, 1.3 + z], 0.3, 0.46, WHITE, 8); limb(m, [0.03, 0, 1.3 + z], [0.03, 0, 1.4 + z], 0.48, 0.3, GOLD, 8); limb(m, [0.32, 0, 1.12 + z], [0.46, 0, 1.13 + z], 0.17, 0.14, ROSE, 8); disc(m, [0.47, 0, 1.13 + z], [1, 0, 0.05], 0.1, EMBER, 8, 0.08);
     for (const k of [-1, 1]) {
-      const tip = z + r * k + 0.08, wing = (h) => [[0.42, k * 0.2, z + h], [-0.6, k * 0.2, z + h], [-0.82, k * 1.45, tip + h * 0.4], [-0.5, k * 1.45, tip + h * 0.4]]; prism(m, wing(-0.05), wing(0.05), ROSE);
-      limb(m, [-0.95, k * 1.48, tip], [-0.2, k * 1.48, tip], 0.07, 0.06, NIGHT, 6); limb(m, [-0.2, k * 1.48, tip], [0.02, k * 1.48, tip], 0.07, 0, GOLD, 6);
-      limb(m, [-0.95, k * 0.42, z - 0.08], [0.02, k * 0.42, z - 0.08], 0.19, 0.17, STEEL, 8); disc(m, [0.03, k * 0.42, z - 0.08], [1, 0, 0], 0.12, NIGHT, 8); limb(m, [-1.05, k * 0.42, z - 0.08], [-0.92, k * 0.42, z - 0.08], 0.2, 0.2, NIGHT, 8); flame(m, [-1.05, k * 0.42, z - 0.08], [-0.55, 0, 0], 0.15, p + k);
-      const fin = [[-0.35, z + 0.2], [-0.8, z + 0.2], [-1.05, z + 0.72], [-0.82, z + 0.72]]; prism(m, outline(fin, k * 0.2 - 0.03), outline(fin, k * 0.26 + 0.03), CRIM);
+      const y = k * 0.86, e = z + w * k;
+      limb(m, [-0.02, k * 0.36, 1.2 + z], [-0.1, k * 0.66, 1.2 + e], 0.11, 0.11, STEEL, 6);
+      flame(m, [-0.16, y, 0.7 + e], [-0.24, 0, -0.62], 0.21, p + k); limb(m, [-0.16, y, 0.68 + e], [-0.14, y, 0.84 + e], 0.28, 0.2, NIGHT, 9); limb(m, [-0.14, y, 0.84 + e], [-0.08, y, 1.4 + e], 0.28, 0.32, ROSE, 9); limb(m, [-0.08, y, 1.38 + e], [-0.07, y, 1.48 + e], 0.35, 0.35, GOLD, 9); limb(m, [-0.07, y, 1.48 + e], [-0.03, y, 1.82 + e], 0.3, 0.06, ROSE, 9);
+      const fin = [[-0.36, 1.3 + e], [-0.4, 0.84 + e], [-0.78, 0.66 + e], [-0.66, 1.0 + e]]; prism(m, outline(fin, y - 0.035), outline(fin, y + 0.035), PLUM);
+      limb(m, [0.1, k * 0.44, 1.14 + z], [0.36, k * 0.54, 0.92 + z], 0.08, 0.08, STEEL, 6); limb(m, [0.34, k * 0.54, 0.92 + z], [0.72, k * 0.46, 0.94 + z], 0.13, 0.11, WHITE, 7); limb(m, [0.7, k * 0.46, 0.94 + z], [0.84, k * 0.44, 0.94 + z], 0.08, 0.08, NIGHT, 6);
     }
+    limb(m, [0.04, 0, 1.38 + z], [0.04, 0, 1.5 + z], 0.13, 0.13, NIGHT, 6); box(m, [0.08, 0, 1.72 + z], [0.29, 0.34, 0.22], WHITE, { top: 0.84 }); screen(m, [0.37, 0, 1.71 + z], 0.28, 0.12, GLOW, [[0, 0, 0.8, 0.42]], 0.1);
+    const crest = [[0.26, 1.92 + z], [-0.24, 1.92 + z], [-0.36, 2.16 + z], [-0.06, 2.12 + z]]; prism(m, outline(crest, -0.05), outline(crest, 0.05), ROSE);
   }
   // First boss: a walking iron giant
   function giant(m, p) {
@@ -201,7 +214,7 @@
   const robot = (build, scrap, tall, most = 9) => { let pieces; return { goo: scrap, top: tall * UP * S, draw: (c, p, angle) => { const m = []; build(m, p); paint(c, m, facing(angle)); }, get pieces() { return (pieces ??= takeApart(build, most)); } }; }; // scrap = the colour of the small splinters
   TD.art.creatures = {
     grunt: robot(soldier, PINK[0], 2.6), scout: robot(racer, CORAL[0], 2.25), tank: robot(heavy, PLUM[2], 2.1, 11), crusher: robot(giant, CRIM[0], 2.8, 20),
-    blob: robot(stack, ROSE[0], 3.15, 14), mini: robot(cube, ROSE[0], 1.95, 6), drone: robot(copter, CRIM[2], 1.45), manta: robot(jet, ROSE[0], 1.65), mothership: robot(factory, CRIM[2], 2.4, 20),
+    blob: robot(carrier, CORAL[0], 2.4, 14), mini: robot(ball, ROSE[0], 1.8, 6), drone: robot(copter, CRIM[2], 1.45), manta: robot(rocketeer, ROSE[0], 2.2, 11), mothership: robot(factory, CRIM[2], 2.4, 20),
   };
   TD.art.robotParts = { paint, tumbling, S, UP };
 })();

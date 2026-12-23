@@ -33,5 +33,8 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - Everything that is not play (pause, save, sound, how to play, restart, save and leave) lives in the three-dots menu; only the speed button stays beside it. The menu stops the clock.
 - The barrel tower does not shoot: it makes explosive barrels during a wave, and the player drags one from the tower with a finger onto the path, where it waits like a mine. A tap on it still opens the upgrades.
 - Leaving (from the menu or the opening screen) closes the app with `window.close()`; where that is refused a goodbye screen explains how to leave.
-- The tower cards must be big and fill the whole width on every screen, tablets lying down with a low screen included.
+- The tower cards stand in a column on the right side, one under the other, on every screen (Dad did not want them in a row at the bottom). They must be big and fill the whole height of the column.
 - The opening screen has no instructions (Dad: everyone knows how to play); they are only under "how to play" in the three-dots menu.
+- The game opens zoomed in on the castle, the map almost as wide as the screen (Dad sent a picture); two fingers still zoom out to the whole map.
+- The sounds of the towers are being chosen with Dad: `CHOICES` in `sound.js` holds four for each tower, and "tower sounds" in the three-dots menu lets him hear and pick (kept on that device). When he says which he likes, make them the first ones, for everybody.
+- Enemies he rejected: a tower of three cubes and a jet plane. In their place are a carrier with three ball robots in its basket (they jump out when it breaks) and a standing robot with rocket engines on its shoulders.

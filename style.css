@@ -6,7 +6,9 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; overscroll-behavior: none; }
 body {
-  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100dvh; overflow: hidden;
+  /* the towers stand in a column on the right (the first column, right to left); --off is all the height that is not theirs */
+  --col: 88px; --off: 146px; --row: calc((100vh - var(--off)) / 5); --row: calc((100dvh - var(--off)) / 5); --pic: min(var(--col) - 10px, var(--row) - 46px);
+  display: grid; grid-template: "top top" auto "cards map" minmax(0, 1fr) "start start" auto / auto minmax(0, 1fr); height: 100dvh; overflow: hidden;
   background: var(--ink); color: var(--bone); font: 500 15px/1.25 Heebo, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
@@ -14,7 +16,7 @@ button { font: inherit; color: inherit; border: 0; border-radius: 10px; backgrou
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 
-header { display: flex; align-items: center; gap: 16px; padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+header { grid-area: top; display: flex; align-items: center; gap: 16px; padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
 .stat { display: flex; align-items: center; gap: 5px; }
 .stat svg { width: 20px; height: 20px; }
 .stat b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -36,7 +38,7 @@ header { display: flex; align-items: center; gap: 16px; padding: max(6px, env(sa
 #menu-list b:last-child { grid-row: 1 / 3; }
 #menu-list .last { border-top: 2px solid var(--deep); border-radius: 0 0 10px 10px; }
 
-main { position: relative; min-height: 0; overflow: hidden; }
+main { grid-area: map; position: relative; min-height: 0; overflow: hidden; }
 #field, .card { touch-action: none; }
 #field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #toast {
@@ -45,15 +47,13 @@ main { position: relative; min-height: 0; overflow: hidden; }
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
-footer { padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
-/* The tower cards always fill the whole width, with pictures as big as fits. */
-footer section { --pic: min(60px, 15vw); --cards: 114px; display: grid; grid-template-rows: 46px var(--cards); gap: 8px; }
-#start { background: var(--gold); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; min-width: 0; }
+footer, footer section { display: contents; }
+#start { grid-area: start; height: 46px; margin: 6px max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: var(--gold); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; min-width: 0; }
 #start b { font-size: 17px; font-weight: 800; white-space: nowrap; }
 #start small { font-size: 13px; line-height: 1.1; font-weight: 600; }
 #start:disabled { background: var(--plum); color: var(--bone); cursor: default; }
 
-#cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+#cards { grid-area: cards; width: var(--col); margin: 0 max(6px, env(safe-area-inset-right)) 0 6px; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 5px; }
 .card, .track { display: grid; justify-items: center; align-content: center; gap: 1px; padding: 2px; border: 2px solid transparent; min-width: 0; line-height: 1.15; }
 .card canvas { width: var(--pic); height: var(--pic); }
 .card b, .track b { font-weight: 800; font-size: 14px; white-space: nowrap; }
@@ -78,31 +78,38 @@ footer section { --pic: min(60px, 15vw); --cards: 114px; display: grid; grid-tem
 #ring #sell { border-color: var(--deep); }
 @keyframes pop { from { transform: translate(calc(var(--x) * -50px), calc(var(--y) * -50px)) scale(.4); opacity: 0; } }
 
-#sheet { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(150, 84, 130, .42); overflow: auto; }
+#sheet { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: safe center center; padding: 16px; background: rgba(150, 84, 130, .42); overflow: auto; }
 #sheet-body { grid-template-columns: minmax(0, 1fr); width: min(430px, 100%); padding: 26px 24px; border-radius: 18px; background: var(--ink); display: grid; gap: 14px; }
 #sheet h1 { font-size: 40px; line-height: 1; font-weight: 900; }
 #sheet p { font-size: 17px; line-height: 1.45; text-wrap: pretty; }
 #sheet ul { padding-inline-start: 20px; display: grid; gap: 5px; color: var(--dim); }
 #sheet button { height: 52px; font-size: 18px; font-weight: 800; }
 #sheet .main { background: var(--gold); color: #fff; }
+#sheet h2 { font-size: 18px; font-weight: 800; margin-bottom: -8px; }
+.tones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#sheet .tone { height: 46px; font-size: 16px; font-weight: 700; border: 2px solid transparent; }
+#sheet .tone.on { border-color: var(--gold); background: #fff; color: var(--gold); }
 #sheet .best { color: var(--gold); font-weight: 700; }
 .pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .version { color: var(--dim); text-align: center; font-size: 13px; }
 .parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: #f1bccf; }
-.card b { letter-spacing: -.02em; font-size: min(14px, 3.35vw); }
+.card b { letter-spacing: -.02em; }
 
-@media (max-width: 420px) { header { gap: 12px; padding-inline: 10px; } .tools button { width: 42px; } }
+@media (max-width: 420px) { #ring { --w: 76px; } header { gap: 12px; padding-inline: 10px; } .tools button { width: 42px; } }
+@media (max-width: 350px) { #sheet .tone { font-size: 14px; padding: 0; } body { --col: 78px; } #ring { --w: 71px; --rx: 83px; } }
 .parade canvas { flex: 0 1 70px; min-width: 0; width: 0; aspect-ratio: 1; }
 .stars { display: flex; gap: 6px; font-size: 54px; line-height: 1; color: var(--deep); }
 .stars .on { color: #e79a1e; }
 
-/* Wide screens: the picture beside the words. */
-@media (min-width: 700px) and (min-height: 501px) and (orientation: landscape) {
-  footer section { --pic: min(100px, 9vw); --cards: 112px; }
-  .card { grid-template: auto auto / var(--pic) max-content; justify-content: center; justify-items: start; column-gap: min(12px, .8vw); }
+/* Wide screens: the picture beside the words, and the wave button at the foot of the column. */
+@media (orientation: landscape) {
+  body { --off: 146px; --pic: min(var(--row) - 14px, 10.5vw, 124px); --col: calc(var(--pic) + 112px); grid-template: "top top" auto "cards map" minmax(0, 1fr) "start map" auto / auto minmax(0, 1fr); }
+  .card { grid-template: auto auto / var(--pic) max-content; justify-content: center; justify-items: start; column-gap: 6px; }
   .card canvas { grid-row: 1 / 3; }
-  .card b { align-self: end; font-size: min(18px, 1.7vw); }
-  .card .price { align-self: start; font-size: 20px; }
+  .card b { align-self: end; font-size: 18px; }
+  .card .price { align-self: start; font-size: 19px; }
+  #start { width: var(--col); margin-left: 6px; flex-direction: column; gap: 1px; height: 50px; }
+  #start small { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
 }
 /* Tablets: bigger buttons and text for fingers. */
 @media (min-width: 600px) and (min-height: 700px) {
@@ -110,7 +117,8 @@ footer section { --pic: min(60px, 15vw); --cards: 114px; display: grid; grid-tem
   .tools button { width: 54px; height: 48px; }
   .stat b { font-size: 23px; }
   .stat svg { width: 25px; height: 25px; }
-  footer section { grid-template-rows: 52px var(--cards); }
+  body { --off: 166px; }
+  #start { height: 54px; }
   .track b { font-size: 18px; }
   .track .price, .full { font-size: 17px; }
   .track small { font-size: 14px; }
@@ -118,26 +126,20 @@ footer section { --pic: min(60px, 15vw); --cards: 114px; display: grid; grid-tem
   #ring { --rx: 134px; --ry: 124px; --w: 110px; --h: 86px; }
 }
 @media (min-width: 600px) and (min-height: 700px) and (orientation: portrait) {
-  footer section { --pic: min(112px, 16vw); --cards: 172px; }
+  body { --col: clamp(128px, 19vw, 170px); --pic: min(var(--col) - 12px, var(--row) - 62px); }
   .card b, .card .price { font-size: 20px; }
 }
-@media (min-width: 1100px) and (min-height: 700px) and (orientation: landscape) {
-  footer section { --pic: min(124px, 9.5vw); --cards: 132px; }
-  .card b { font-size: min(22px, 1.65vw); }
-  .card .price { font-size: 22px; }
-}
-/* A phone on its side: the controls move to a column beside the map. */
+/* A phone on its side. */
 @media (max-height: 500px) and (orientation: landscape) {
-  body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 236px; }
-  header { grid-column: 1 / 3; padding-block: 3px; }
-  main { grid-area: 2 / 1; }
-  footer { grid-area: 2 / 2; padding: 4px 6px; }
-  footer section { --pic: min(48px, 11vh); height: 100%; grid-template-rows: 42px 1fr; gap: 5px; }
-  .card:last-child:nth-child(odd) { grid-column: 1 / 3; }
-  #start { flex-direction: column; gap: 0; }
-  #start small { font-size: 12px; overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
-  #cards { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 4px; }
-  .card { gap: 0; padding: 1px; }
+  body { --off: 118px; --pic: min(var(--row) - 6px, 60px); --col: calc(var(--pic) + 92px); }
+  header { padding-block: 3px; }
+  #cards { gap: 4px; }
+  .card { gap: 0; padding: 1px; column-gap: 6px; }
+  .card b { font-size: 15px; }
+  .card .price { font-size: 15px; }
+  #start { height: 42px; margin-block: 4px; }
+  #start b { font-size: 15px; }
+  #start small { font-size: 12px; }
   #ring { --ry: 91px; --h: 64px; }
   #menu-list { width: 330px; }
   #menu-list { padding-block: 2px; }
@@ -146,6 +148,9 @@ footer section { --pic: min(60px, 15vw); --cards: 114px; display: grid; grid-tem
   #sheet-body { padding: 12px 20px; gap: 8px; }
   #sheet h1 { font-size: 30px; }
   #sheet ul { font-size: 14px; gap: 2px; }
+  .tones { grid-template-columns: repeat(4, 1fr); }
+  #sheet .tone { height: 40px; font-size: 13px; padding: 0; }
+  #sheet h2 { font-size: 15px; margin-bottom: -4px; }
   #sheet .parade, #sheet .best { display: none; }
   #sheet button { height: 46px; }
 }

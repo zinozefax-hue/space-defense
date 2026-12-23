@@ -14,7 +14,7 @@
   // The part of the world the fortress picture covers, cliffs included.
   const U = { x0: -map.rows - 0.3, x1: map.cols + 0.3, y0: -1.6, y1: (map.cols + map.rows) * K + 4.2 };
 
-  const middle = [(map.cols - map.rows) / 2, ((map.cols + map.rows - 2) / 2) * K + 0.25];
+  const heart = P(...map.path[map.path.length - 1], 0); // the castle at the end of the path
   let slack = 0, glide = null; // while a tower is open the map may slide a little past its edge, to make room around it
   // Slides the map gently until the tower has `w` pixels free on both sides and `h` above and below. No tower: back to normal.
   function focus(tower, w, h) {
@@ -35,8 +35,10 @@
     view.w = b.width; view.h = b.height; view.ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(view.w * view.ratio); canvas.height = Math.round(view.h * view.ratio);
     view.fit = Math.min(view.w / (map.cols + map.rows + 0.6), view.h / ((map.cols + map.rows) * K + 2.1));
-    view.hw = Math.max(view.fit, 21); // on a phone start closer than the whole map, so cells stay big enough to tap
-    view.x = view.w / 2 - middle[0] * view.hw; view.y = view.h / 2 - middle[1] * view.hw + view.hw * 0.4;
+    // Start close, with the castle in the middle and the map almost as wide as the screen.
+    const cover = Math.max(view.w / (map.cols + map.rows), view.h / ((map.cols + map.rows) * K)) * 0.84;
+    view.hw = Math.max(view.fit, 21, Math.min(view.fit * 1.52, cover));
+    view.x = view.w / 2 - heart[0] * view.hw; view.y = view.h / 2 - (heart[1] - 0.4) * view.hw;
     clampCamera();
     sky = document.createElement('canvas'); sky.width = canvas.width; sky.height = canvas.height; A.sky(sky);
     bake();
@@ -363,7 +365,7 @@
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
     if (kind === 'tower') { const s = size / (type === 'missile' ? 2.78 : 2.08); c.translate(size / 2, size * (type === 'missile' ? 0.84 : 0.79)); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
-    else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * (type === 'manta' ? 0.56 : 0.5), size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
+    else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * 0.5, size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
   TD.render = { view, focus, follow, resize, pan, zoom, cellAt, towerAt, pathAt, px, draw, addEffect, clearEffects, icon };

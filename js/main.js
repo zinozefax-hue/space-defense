@@ -214,6 +214,7 @@
     save: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7"/>',
     sound: '<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
     mute: '<path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l5 6M21 9l-5 6"/>',
+    tones: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.800" fill="currentColor"/><circle cx="17.500" cy="16" r="2.800" fill="currentColor"/>',
     how: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700"/><circle cx="12" cy="16.800" r="1.200" fill="currentColor"/>',
     again: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12a7 7 0 1 0 2.500-5.400M5 4v4h4"/>',
     quit: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>',
@@ -235,6 +236,7 @@
       item('pause', T.pause, '', () => openSheet('paused')),
       item('save', T.save, midWave, () => { pin(); closeMenu(); toast(T.saved); }),
       item(S.isMuted() ? 'mute' : 'sound', T.sound(!S.isMuted()), '', () => { S.wake(); S.toggle(); buildMenu(); }),
+      item('tones', T.tones, '', () => openSheet('tones')),
       item('how', T.how, '', () => openSheet('how')),
       item('again', T.restart, '', () => openSheet('sure')),
       item('leave', T.leave, midWave, () => { pin(); leave(); }),
@@ -332,6 +334,16 @@
       const list = el('ul');
       T.help.forEach((h) => list.append(el('li', '', h)));
       parts.push(el('h1', '', T.how), list, button(T.back, 'main', closeSheet));
+    } else if (kind === 'tones') {
+      parts.push(el('h1', '', T.tones), el('p', '', T.tonesNote));
+      for (const [type, list] of Object.entries(S.CHOICES)) {
+        const line = el('div', 'tones');
+        const mark = () => [...line.children].forEach((b, i) => { b.classList.toggle('on', S.chosen[type] === i); b.setAttribute('aria-pressed', String(S.chosen[type] === i)); });
+        list.forEach((c, i) => line.append(button(`${i + 1}. ${c.name}`, 'tone', () => { S.choose(type, i); mark(); })));
+        mark();
+        parts.push(el('h2', '', TD.towers[type].name), line);
+      }
+      parts.push(button(T.back, 'main', closeSheet));
     } else if (kind === 'bye') {
       parts.push(el('h1', '', T.bye), el('p', '', T.byeNote), button(T.byeBack, 'main', () => openSheet('intro')));
     } else if (kind === 'quit') {
@@ -358,7 +370,7 @@
   function restart() { forget(); game = E.create(); TD.game = game; R.clearEffects(); speed = 1; select(null); closeSheet(); }
 
   function handle(e) {
-    S.play(e.type);
+    S.play(e.type, e.kind);
     R.addEffect(e);
     if (['build', 'upgrade', 'sell', 'lay', 'waveDone'].includes(e.type)) keep();
     if (e.type === 'waveDone') { saveBest(e.wave); toast(T.waveDone(e.wave, e.bonus)); }
