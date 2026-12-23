@@ -334,8 +334,9 @@
     };
     if (kind === 'intro') {
       const old = kept(), top = reached(), stars = starsOf(), now = old ? old.stage : top;
-      const logo = el('h1', 'logo', T.title), sky = el('canvas', 'space'), worlds = el('div', 'worlds'), go = el('div', 'go');
-      logo.dir = 'ltr';
+      const logo = el('h1', 'logo'), sky = el('canvas', 'space'), worlds = el('div', 'worlds'), go = el('div', 'go');
+      logo.innerHTML = TD.art.logo;
+      logo.setAttribute('aria-label', T.title);
       TD.worlds.forEach((name, world) => {
         const mine = TD.stages.map((s, i) => (s.world === world ? i + 1 : 0)).filter(Boolean), open = top >= mine[0];
         const box = el('section', open ? 'world' : 'world locked'), globe = el('div', 'globe'), about = el('div', 'about');
@@ -349,7 +350,7 @@
           globe.append(b);
         });
         const done = mine.filter((n) => stars[n] || n < top).length;
-        about.append(el('h2', '', name), el('small', '', open ? T.progress(done, mine.length) : T.locked(mine[0] - 1)));
+        about.append(el('small', 'count', T.world(world + 1)), el('h2', '', name), el('small', '', open ? T.progress(done, mine.length) : T.locked(mine[0] - 1)));
         if (open) about.append(el('small', 'sum', `★ ${mine.reduce((a, n) => a + (stars[n] || 0), 0)}/${mine.length * 3}`));
         box.append(globe, about);
         worlds.append(box);

@@ -275,12 +275,19 @@
   }
   // ---------------------------------------------------------------- the worlds as planets, for the opening screen
   // Places on a planet are in its radius, from its middle. The stops of the seven stages, and the road through them up to the castle.
-  const STOPS = [[-0.42, 0.7], [0.2, 0.68], [0.64, 0.3], [0.05, 0.16], [-0.58, 0.02], [-0.34, -0.42], [0.2, -0.36]];
+  // Everything is written from left to right and shown mirrored: the family reads Hebrew, so every road starts on the right.
+  const LANDS = [
+    { stops: [[-0.42, 0.7], [0.2, 0.68], [0.64, 0.3], [0.05, 0.16], [-0.58, 0.02], [-0.34, -0.42], [0.2, -0.36]],
+      pools: [[-0.8, 0.33, 0.13], [0.42, -0.02, 0.12], [-0.06, -0.12, 0.1], [0.66, -0.36, 0.13], [-0.14, 0.43, 0.09]],
+      things: [['house', 2, 0.4, -0.6], ['tree', 1, -0.5, -0.66], ['house', 1, -0.08, -0.52], ['tree', 3, 0.56, -0.62], ['tree', 2, -0.72, -0.28], ['tree', 4, -0.2, -0.13], ['house', 4, 0.8, 0.02], ['tree', 5, 0.24, -0.08], ['house', 3, -0.22, 0.02], ['tree', 0, 0.3, 0.42], ['house', 5, -0.42, 0.42], ['tree', 1, -0.62, 0.36], ['tree', 3, 0.56, 0.68], ['house', 0, -0.06, 0.92], ['tree', 2, 0.24, 0.93]] },
+    { stops: [[-0.5, 0.62], [0.03, 0.74], [0.56, 0.5], [0.64, -0.04], [0.1, 0.1], [-0.46, 0], [-0.3, -0.5]],
+      pools: [[0.02, 0.42, 0.12], [0.24, -0.34, 0.14], [-0.74, 0.3, 0.1], [-0.72, -0.32, 0.12], [-0.12, -0.2, 0.07]],
+      things: [['house', 1, 0.5, -0.56], ['tree', 3, 0.26, -0.6], ['tree', 1, -0.56, -0.68], ['house', 2, 0.68, -0.32], ['tree', 4, 0.42, -0.14], ['tree', 2, -0.72, -0.12], ['house', 3, 0, -0.42], ['tree', 5, 0.86, 0.14], ['house', 4, 0.34, 0.36], ['tree', 0, -0.3, 0.38], ['tree', 3, 0.3, -0.02], ['house', 0, -0.24, 0.94], ['tree', 1, 0.5, 0.82], ['tree', 2, -0.16, 0.32]] },
+  ];
   const GLOBE = { x: 0.5, y: 0.555, r: 0.375 }; // the planet inside its square picture
-  const side = (n) => (n % 2 ? -1 : 1); // every other planet is mirrored, so the roads differ
-  const stops = (n) => STOPS.map(([x, y]) => [GLOBE.x + x * side(n) * GLOBE.r, GLOBE.y + y * GLOBE.r]);
+  const stops = (n) => LANDS[n].stops.map(([x, y]) => [GLOBE.x - x * GLOBE.r, GLOBE.y + y * GLOBE.r]);
   function planet(canvas, n) {
-    const c = canvas.getContext('2d'), w = canvas.width, before = W, m = side(n);
+    const c = canvas.getContext('2d'), w = canvas.width, before = W, m = -1;
     W = WORLDS[n];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w);
     const halo = c.createRadialGradient(w * GLOBE.x, w * GLOBE.y, w * GLOBE.r * 0.9, w * GLOBE.x, w * GLOBE.y, w * GLOBE.r * 1.17), glow = W.night ? '90,200,230' : '255,170,205';
@@ -294,18 +301,36 @@
     const on = (u, v) => { const x = Math.sin(u) * Math.cos(v), y = Math.sin(v), z = Math.cos(u) * Math.cos(v), t = 0.42, q = y * Math.cos(t) - z * Math.sin(t), b = 0.5 * m; return [x * Math.cos(b) - q * Math.sin(b), x * Math.sin(b) + q * Math.cos(b), y * Math.sin(t) + z * Math.cos(t)]; };
     const d = Math.PI / 15;
     for (let i = -15; i < 15; i++) for (let j = -7; j < 7; j++) { const q = [on(i * d, j * d), on((i + 1) * d, j * d), on((i + 1) * d, (j + 1) * d), on(i * d, (j + 1) * d)]; if (q.some((p) => p[2] < -0.05)) continue; const mid = [0, 1].map((k) => q.reduce((a, p) => a + p[k], 0) / 4); poly(c, q.map((p) => [0, 1].map((k) => mid[k] + (p[k] - mid[k]) * 0.88)), W.tiles[(i * 7 + j * 3 + 300) % 3], 0); }
-    for (const [x, y, r] of [[-0.8, 0.33, 0.13], [0.42, -0.02, 0.12], [-0.06, -0.12, 0.1], [0.66, -0.36, 0.13], [-0.14, 0.43, 0.09]]) { oval(c, x * m, y, r * 1.35 + 0.025, r * 0.8 + 0.025, W.pale[0], m * 0.3); oval(c, x * m, y, r * 1.35, r * 0.8, W.pool[1], m * 0.3); oval(c, x * m + 0.012, y + 0.018, r * 1.25, r * 0.68, W.pool[0], m * 0.3); line(c, [[x * m - r * 0.5, y], [x * m + r * 0.2, y - 0.02]], 0.012, W.pool[2]); }
+    for (const [x, y, r] of LANDS[n].pools) { oval(c, x * m, y, r * 1.35 + 0.025, r * 0.8 + 0.025, W.pale[0], m * 0.3); oval(c, x * m, y, r * 1.35, r * 0.8, W.pool[1], m * 0.3); oval(c, x * m + 0.012, y + 0.018, r * 1.25, r * 0.68, W.pool[0], m * 0.3); line(c, [[x * m - r * 0.5, y], [x * m + r * 0.2, y - 0.02]], 0.012, W.pool[2]); }
     // the road
-    const all = [[-0.8, 0.6], ...STOPS, [0.12, -0.8]].map(([x, y]) => [x * m, y]), road = [];
+    const all = [[-0.8, 0.6], ...LANDS[n].stops, [0.12, -0.8]].map(([x, y]) => [x * m, y]), road = [];
     for (let i = 0; i < all.length - 1; i++) { const [a, b, e, f] = [all[i - 1] || all[i], all[i], all[i + 1], all[i + 2] || all[i + 1]]; for (let k = 0; k <= 12; k++) { const t = k / 12; road.push([0, 1].map((o) => 0.5 * (2 * b[o] + (e[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * e[o] - f[o]) * t * t + (3 * b[o] - a[o] - 3 * e[o] + f[o]) * t * t * t))); } }
     line(c, road.map(([x, y]) => [x + 0.015, y + 0.03]), 0.17, `rgba(${W.shade},.4)`); line(c, road, 0.165, W.pale[0]); line(c, road, 0.125, W.path[1]);
     const dark = c.createRadialGradient(-0.35, -0.42, 0.5, -0.2, -0.25, 1.38); dark.addColorStop(0, `rgba(${W.shade},0)`); dark.addColorStop(1, `rgba(${W.night ? '6,3,24' : W.shade},.72)`); c.fillStyle = dark; c.fillRect(-1, -1, 2, 2);
     c.restore();
-    for (const [kind, k, x, y] of [['house', 2, 0.4, -0.6], ['tree', 1, -0.5, -0.66], ['house', 1, -0.08, -0.52], ['tree', 3, 0.56, -0.62], ['tree', 2, -0.72, -0.28], ['tree', 4, -0.2, -0.13], ['house', 4, 0.8, 0.02], ['tree', 5, 0.24, -0.08], ['house', 3, -0.22, 0.02], ['tree', 0, 0.3, 0.42], ['house', 5, -0.42, 0.42], ['tree', 1, -0.62, 0.36], ['tree', 3, 0.56, 0.68], ['house', 0, -0.06, 0.92], ['tree', 2, 0.24, 0.93]])
+    for (const [kind, k, x, y] of LANDS[n].things)
       stand(kind, k, x * m, y, 0.135 * (0.7 + 0.45 * Math.sqrt(Math.max(0, 1 - x * x - y * y))), x * m * 0.45);
     stand('gate', 0, -0.8 * m, 0.6, 0.17, -0.3 * m); stand('keep', 0, 0.12 * m, -0.84, 0.21, 0.1 * m);
     W = before;
   }
+  // The name of the game in letters of its own: blades and crystals, and the O is a planet with a ring.
+  const LETTERS = [
+    'M-8 0H82L34 78H88L70 100H-12L38 22H10Z', 'M112-20L125 6V94L112 122L99 94V6Z', 'M146 112V-10L168 0L204 60V6L226-12V112L204 98L168 40V92Z',
+    'M292-3A53 53 0 1 0 292 103A53 53 0 1 0 292-3ZM292 21A29 29 0 1 1 292 79A29 29 0 1 1 292 21Z',
+    'M388 0H486L472 22H449V92L437 120L425 92V22H402Z', 'M500-12L522 0H540C578 0 594 24 594 50C594 76 578 100 540 100H522L500 114ZM522 22V78H540C562 78 571 66 571 50C571 34 562 22 540 22Z',
+  ];
+  const ringOf = (half) => `<path d="M${half < 0 ? '222 74A76 20 -19 0 1 362 26' : '222 74A76 20 -19 0 0 362 26'}" fill="none" stroke="#ffe9a8" stroke-width="7" stroke-linecap="round"/>`;
+  const all = LETTERS.join('');
+  const logo = `<svg viewBox="-20 -28 624 162" aria-hidden="true"><defs>
+    <linearGradient id="zt" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="590" y2="60"><stop offset="0" stop-color="#4ff7e3"/><stop offset=".3" stop-color="#5fb4ff"/><stop offset=".52" stop-color="#b48cff"/><stop offset=".76" stop-color="#ff6fcb"/><stop offset="1" stop-color="#ffc35c"/></linearGradient>
+    <linearGradient id="zs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+    <linearGradient id="zg" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="zc"><path clip-rule="evenodd" d="${all}"/></clipPath></defs>
+    ${ringOf(-1)}
+    <g fill-rule="evenodd" stroke-linejoin="round"><path d="${all}" transform="translate(0 9)" fill="#2b0f63" stroke="#2b0f63" stroke-width="9"/><path d="${all}" fill="url(#zt)" stroke="#fff6ff" stroke-width="3"/></g>
+    <g clip-path="url(#zc)"><path d="M-20-28H604V34Q300 62-20 40Z" fill="url(#zs)" opacity=".6"/><rect class="shine" x="-150" y="-30" width="90" height="170" fill="url(#zg)" transform="skewX(-18)"/></g>
+    ${ringOf(1)}<circle cx="292" cy="50" r="11" fill="#ffc35c"/><path d="M289 42a11 11 0 0 0-6 13" stroke="#fff6dc" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path class="twinkle" fill="#fff" d="M88-22l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM598 92l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM374 104l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>`;
   // The dark around the planets
   function space(canvas) {
     const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, u = Math.max(w, h); let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -313,5 +338,5 @@
     for (const [x, y, r, col] of [[0.85, 0.25, 0.5, '220,80,150'], [0.12, 0.8, 0.5, '40,130,190'], [0.45, 0.5, 0.4, '120,60,200']]) { const n = c.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * u); n.addColorStop(0, `rgba(${col},.3)`); n.addColorStop(1, `rgba(${col},0)`); c.fillStyle = n; c.fillRect(0, 0, w, h); }
     for (let i = 0; i < 260; i++) { const r = u * (0.0007 + rnd() ** 3 * 0.0022); oval(c, rnd() * w, rnd() * h, r, r, `rgba(255,250,240,${0.35 + rnd() * 0.6})`); }
   }
-  TD.art = { planet, stops, space, setWorld, get world() { return W; }, TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
+  TD.art = { logo, planet, stops, space, setWorld, get world() { return W; }, TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
 })();

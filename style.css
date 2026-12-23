@@ -98,10 +98,15 @@ footer, footer section { display: contents; }
 body[data-world="1"] #sheet .tone.on { color: #fff; }
 body[data-world="1"] #sheet .best { color: #ff9ad2; }
 /* The opening screen: the name of the game, and every world as a planet with the dots of its stages on it. --g is the size of a planet. */
-#sheet[data-kind="intro"] { padding: 0; background: #1f1447; place-items: stretch; --g: min(44vw, 100dvh - 268px); --dot: calc(var(--g) * .088); }
+#sheet[data-kind="intro"] { padding: 0; background: #1f1447; place-items: stretch; --g: min(44vw, 100dvh - 326px); --dot: calc(var(--g) * .088); }
 #sheet[data-kind="intro"] #sheet-body { position: relative; isolation: isolate; width: 100%; min-height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0; border-radius: 0; background: none; color: #fff4f0; justify-items: center; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
 .space { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-#sheet .logo { font-size: clamp(42px, 11vmin, 84px); letter-spacing: .06em; color: #fff4f0; text-shadow: 0 .03em 0 #ffb3cf, 0 .06em 0 #e0457f, 0 .09em 0 #8f1f5c, 0 .16em .3em rgba(0, 0, 0, .5); }
+#sheet .logo { line-height: 0; filter: drop-shadow(0 0 14px rgba(170, 120, 255, .65)); }
+.logo svg { height: clamp(62px, 14.5vmin, 124px); overflow: visible; }
+.shine { animation: shine 5.5s ease-in-out infinite; }
+.twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+@keyframes shine { 0%, 45% { translate: 0; } 85%, 100% { translate: 880px; } }
+@keyframes twinkle { 50% { opacity: .25; } }
 .worlds { display: flex; justify-content: center; align-items: safe center; gap: 2vw; }
 .world { display: grid; justify-items: center; align-content: start; }
 .globe { position: relative; width: var(--g); height: var(--g); }
@@ -110,6 +115,7 @@ body[data-world="1"] #sheet .best { color: #ff9ad2; }
 .about { display: grid; justify-items: center; gap: 3px; text-align: center; }
 #sheet .about h2 { margin: 0; font-size: clamp(17px, 3.4vmin, 25px); line-height: 1.1; }
 .about small { font-size: clamp(13px, 2.2vmin, 16px); color: #d9cdf0; }
+.about .count { color: #8ff0e6; font-weight: 700; }
 .about .sum { color: #ffd978; font-weight: 700; }
 #sheet .dot { position: absolute; width: var(--dot); height: var(--dot); min-width: 0; padding: 0; transform: translate(-50%, -50%); border: 2px solid #4a2347; border-radius: 50%; background: #fff4f0; color: #4a2347; font-size: calc(var(--dot) * .52); font-weight: 800; line-height: 1; }
 #sheet .dot::before { content: ""; position: absolute; inset: calc(var(--dot) * -.42); border-radius: 50%; }
@@ -130,7 +136,7 @@ body[data-world="1"] #sheet .best { color: #ff9ad2; }
 @keyframes landed { 40% { transform: scale(1.05); } }
 .go .version { grid-column: 1 / -1; color: #b9addb; }
 @media (orientation: portrait) {
-  #sheet[data-kind="intro"] { --g: min(70vw, (100dvh - 196px) / 2); }
+  #sheet[data-kind="intro"] { --g: min(70vw, (100dvh - 228px) / 2); }
   .worlds { flex-direction: column; align-items: stretch; gap: 0; width: 100%; }
   .world { grid-template-columns: var(--g) minmax(0, 1fr); align-items: center; }
   .world:nth-child(even) { grid-template-columns: minmax(0, 1fr) var(--g); }
@@ -192,9 +198,11 @@ body[data-world="1"] #sheet .best { color: #ff9ad2; }
   #sheet button { height: 46px; }
   #sheet[data-kind="intro"] { --g: min(44vw, 100dvh - 104px); }
   #sheet[data-kind="intro"] #sheet-body { padding-top: 6px; padding-bottom: 6px; }
-  #sheet .logo { position: absolute; top: 8px; font-size: 32px; }
+  #sheet .logo { position: absolute; top: 4px; }
+  .logo svg { height: 50px; }
+  .count { display: none; }
   .worlds { gap: 60px; }
   .about { grid-template-columns: auto auto auto; gap: 8px; align-items: baseline; }
   .go .version { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { #sheet .dot.now { animation: none; } #toast { transition: none; } #ring.opening .track { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #sheet .dot.now, .shine, .twinkle { animation: none; } #toast { transition: none; } #ring.opening .track { animation: none; } }
