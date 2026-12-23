@@ -339,7 +339,7 @@
       for (const [type, list] of Object.entries(S.CHOICES)) {
         const line = el('div', 'tones');
         const mark = () => [...line.children].forEach((b, i) => { b.classList.toggle('on', S.chosen[type] === i); b.setAttribute('aria-pressed', String(S.chosen[type] === i)); });
-        list.forEach((c, i) => line.append(button(`${i + 1}. ${c.name}`, 'tone', () => { S.choose(type, i); mark(); })));
+        list.forEach((name, i) => line.append(button(`${i + 1}. ${name}`, 'tone', () => { S.choose(type, i); mark(); })));
         mark();
         parts.push(el('h2', '', TD.towers[type].name), line);
       }
@@ -371,7 +371,7 @@
   function restart() { forget(); game = E.create(); TD.game = game; R.clearEffects(); speed = 1; select(null); closeSheet(); }
 
   function handle(e) {
-    S.play(e.type, e.kind);
+    S.play(e.type, e.kind, e.x === undefined ? 0 : (R.px(e.x, e.y)[0] / R.view.w - 0.5) * 1.2);
     R.addEffect(e);
     if (['build', 'upgrade', 'sell', 'lay', 'waveDone'].includes(e.type)) keep();
     if (e.type === 'waveDone') { saveBest(e.wave); toast(T.waveDone(e.wave, e.bonus)); }

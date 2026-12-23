@@ -1,14 +1,12 @@
-// Small synthesized sounds, no audio files.
+// The towers have recorded sounds (sounds/, see SOURCES.md there); everything else is synthesized here.
 (function () {
   const TD = (globalThis.TD = globalThis.TD || {});
-  let audio = null, out = null, hiss = null;
+  let audio = null, out = null;
   let muted = false;
   try { muted = localStorage.getItem('td-muted') === '1'; } catch { /* private window */ }
   const last = {};
-  // A sound is one or more layers: [wave shape or a kind of hiss, from Hz, to Hz, seconds, loudness, starts after, seconds to swell].
-  // Hiss: 'low' keeps what is under the Hz, 'band' what is around it, 'high' what is above it.
+  // A synthesized sound: one or more layers of [wave shape, from Hz, to Hz, seconds, loudness].
   const SOUNDS = {
-    boom: [['triangle', 150, 45, 0.22, 0.13]],
     kill: [['triangle', 520, 900, 0.07, 0.04]],
     build: [['triangle', 260, 520, 0.12, 0.12]],
     upgrade: [['triangle', 500, 1200, 0.2, 0.1]],
@@ -22,102 +20,88 @@
     lost: [['sawtooth', 300, 50, 1.1, 0.12]],
   };
   // Least seconds between two of the same.
-  const GAP = { laser: 0.09, missile: 0.12, tesla: 0.12, particle: 0.2, boom: 0.08, hit: 0.08, barrel: 0.08, kill: 0.06, made: 0.1, leak: 0.15, boss: 1 };
-  // The sounds of the towers, to choose from. `hit` is the landing of a missile.
+  const GAP = { laser: 0.09, missile: 0.12, tesla: 0.12, particle: 0.2, 'missile-hit': 0.08, barrel: 0.08, kill: 0.06, made: 0.1, leak: 0.15, boss: 1 };
+  // The sounds of the towers, to choose from: the names of sounds/<tower>-1.wav, -2 and so on. A missile also has a landing (missile-hit).
   const CHOICES = {
-    laser: [
-      { name: 'פיו רך', fire: [['sine', 1300, 380, 0.13, 0.1]] },
-      { name: 'פעמון', fire: [['sine', 1568, 1560, 0.3, 0.06], ['sine', 3136, 3130, 0.14, 0.022]] },
-      { name: 'טיפה', fire: [['sine', 380, 1050, 0.09, 0.11]] },
-      { name: 'נקישה', fire: [['band', 2600, 1800, 0.04, 0.18], ['triangle', 640, 420, 0.06, 0.09]] },
-    ],
-    particle: [
-      { name: 'זמזום', fire: [['triangle', 110, 100, 0.4, 0.1, 0, 0.05], ['triangle', 223, 203, 0.36, 0.06, 0, 0.05]] },
-      { name: 'גל רך', fire: [['band', 400, 1500, 0.45, 0.09, 0, 0.18], ['sine', 170, 300, 0.45, 0.06, 0, 0.15]] },
-      { name: 'ניצוצות', fire: [['high', 5000, 4000, 0.03, 0.06], ['high', 6000, 5000, 0.03, 0.05, 0.06], ['high', 4500, 4000, 0.04, 0.06, 0.1], ['high', 6500, 5000, 0.03, 0.04, 0.19]] },
-      { name: 'פעימה עמוקה', fire: [['sine', 150, 62, 0.4, 0.16]] },
-    ],
-    missile: [
-      { name: 'רקטה', fire: [['low', 400, 2200, 0.5, 0.17, 0, 0.12]], hit: [['low', 900, 90, 0.4, 0.22], ['sine', 110, 42, 0.32, 0.2]] },
-      { name: 'שריקה', fire: [['sine', 700, 1500, 0.38, 0.035, 0, 0.08]], hit: [['sine', 160, 48, 0.28, 0.24]] },
-      { name: 'פופ', fire: [['sine', 340, 130, 0.12, 0.13], ['band', 900, 500, 0.08, 0.08]], hit: [['band', 500, 160, 0.26, 0.6], ['sine', 120, 55, 0.18, 0.12]] },
-      { name: 'זיקוק', fire: [['band', 900, 3200, 0.4, 0.07, 0, 0.1]], hit: [['sine', 140, 50, 0.2, 0.16], ['high', 3500, 3000, 0.04, 0.05, 0.08], ['high', 4500, 3500, 0.04, 0.05, 0.15], ['high', 5000, 4000, 0.05, 0.04, 0.24]] },
-    ],
-    tesla: [
-      { name: 'ברק', fire: [['high', 2500, 1200, 0.1, 0.1], ['low', 1600, 120, 0.32, 0.16, 0.03]] },
-      { name: 'רעם רחוק', fire: [['low', 420, 80, 0.7, 0.3, 0, 0.06]] },
-      { name: 'קשת חשמלית', fire: [['band', 2200, 1900, 0.05, 0.13], ['band', 2600, 2000, 0.05, 0.12, 0.07], ['band', 1900, 1500, 0.09, 0.13, 0.14]] },
-      { name: 'צליל קסם', fire: [['triangle', 660, 655, 0.35, 0.05], ['triangle', 990, 985, 0.3, 0.035, 0.05], ['triangle', 1320, 1310, 0.3, 0.025, 0.1]] },
-    ],
-    barrel: [
-      { name: 'פיצוץ עמוק', hit: [['low', 1100, 70, 0.6, 0.34], ['sine', 95, 32, 0.5, 0.3]] },
-      { name: 'רעם מתגלגל', hit: [['low', 700, 90, 0.4, 0.3], ['low', 450, 70, 0.5, 0.24, 0.18], ['low', 300, 60, 0.6, 0.2, 0.4]] },
-      { name: 'בום מצויר', hit: [['sine', 320, 45, 0.35, 0.32], ['band', 800, 300, 0.1, 0.16]] },
-      { name: 'פיצוץ ורסיסים', hit: [['low', 1500, 100, 0.35, 0.3], ['band', 2600, 2000, 0.04, 0.12, 0.2], ['band', 3200, 2400, 0.04, 0.1, 0.29], ['band', 2100, 1700, 0.05, 0.09, 0.4]] },
-    ],
+    laser: ['קרן אור', 'קרן כבדה', 'פולס אנרגיה', 'נשק חלל'],
+    particle: ['שדה כוח', 'מתח גבוה', 'גל אנרגיה', 'פריקה'],
+    missile: ['רקטה כבדה', 'טיל מהיר', 'תותח ושריקה', 'שיגור לחלל'],
+    tesla: ['מכת ברק', 'סליל מתח', 'רעם כבד', 'קשת חשמלית'],
+    barrel: ['פיצוץ ענק', 'פיצוץ אש', 'תותח', 'פיצוץ ורסיסים'],
   };
+  const LOUD = { laser: 0.4, particle: 0.6, missile: 0.5, 'missile-hit': 0.75, tesla: 0.75, barrel: 1.1 };
+  // Opened as a plain file the recordings cannot be read; then a simple tone stands in for them.
+  const PLAIN = { laser: [['sine', 1300, 380, 0.13, 0.08]], particle: [['sine', 150, 62, 0.4, 0.16]], missile: [['sine', 700, 1500, 0.38, 0.035]], 'missile-hit': [['sine', 160, 48, 0.28, 0.24]], tesla: [['triangle', 660, 90, 0.3, 0.1]], barrel: [['sine', 320, 45, 0.35, 0.32]] };
   const chosen = Object.fromEntries(Object.keys(CHOICES).map((t) => [t, 0]));
-  try { const kept = JSON.parse(localStorage.getItem('td-tones')) || {}; for (const t in chosen) if (CHOICES[t][kept[t]]) chosen[t] = kept[t]; } catch { /* nothing kept */ }
+  try { const kept = JSON.parse(localStorage.getItem('td-sounds')) || {}; for (const t in chosen) if (CHOICES[t][kept[t]]) chosen[t] = kept[t]; } catch { /* nothing kept */ }
+
+  const tapes = {}; // file name: the recording, 'none' when it cannot be read, or the wait for it
+  function load(name) {
+    return (tapes[name] ??= fetch(`sounds/${name}.wav`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }).then((b) => audio.decodeAudioData(b)).catch(() => 'none').then((t) => (tapes[name] = t)));
+  }
+  const fileOf = (sound) => `${sound}-${chosen[sound.split('-')[0]] + 1}`;
+  // side: -1 left to 1 right. Every shot is a touch higher or lower than the one before.
+  function tape(sound, name, side = 0, after = 0, louder = 1) {
+    const t = tapes[name];
+    if (t === 'none') return sing(PLAIN[sound], after);
+    if (!t || t.then) { load(name); return; }
+    const src = audio.createBufferSource(), v = audio.createGain();
+    src.buffer = t; src.playbackRate.value = 0.94 + Math.random() * 0.12;
+    v.gain.value = LOUD[sound] * louder;
+    src.connect(v);
+    if (side && audio.createStereoPanner) { const p = audio.createStereoPanner(); p.pan.value = Math.max(-0.7, Math.min(0.7, side)); v.connect(p).connect(out); } else v.connect(out);
+    src.start(audio.currentTime + after);
+  }
 
   // Everything passes one limiter, so a crowded wave does not get harsh.
   function connect(ctx) {
     const end = ctx.createDynamicsCompressor();
-    end.connect(ctx.destination);
+    const all = ctx.createGain(); all.gain.value = 0.75; // leaves room, so nothing crackles
+    end.connect(all).connect(ctx.destination);
     return end;
   }
-  function noise(ctx) {
-    const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return b;
+  function sing(layers, after = 0) {
+    for (const [shape, from, to, long, loud] of layers) {
+      const at = audio.currentTime + after, o = audio.createOscillator(), v = audio.createGain();
+      o.type = shape;
+      o.frequency.setValueAtTime(from, at);
+      o.frequency.exponentialRampToValueAtTime(to, at + long);
+      v.gain.setValueAtTime(loud, at);
+      v.gain.exponentialRampToValueAtTime(0.0001, at + long);
+      o.connect(v).connect(out);
+      o.start(at);
+      o.stop(at + long);
+    }
   }
-  const HISS = { low: 'lowpass', band: 'bandpass', high: 'highpass' };
-  function layer(ctx, end, rustle, now, [shape, from, to, long, loud, after = 0, swell = 0.004]) {
-    const at = now + after, v = ctx.createGain();
-    let src, pitch;
-    if (HISS[shape]) {
-      src = ctx.createBufferSource(); src.buffer = rustle; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = HISS[shape]; pitch = f.frequency;
-      src.connect(f).connect(v);
-    } else { src = ctx.createOscillator(); src.type = shape; pitch = src.frequency; src.connect(v); }
-    pitch.setValueAtTime(from, at);
-    pitch.exponentialRampToValueAtTime(to, at + long);
-    v.gain.setValueAtTime(0.0001, at);
-    v.gain.exponentialRampToValueAtTime(loud, at + swell);
-    v.gain.exponentialRampToValueAtTime(0.0001, at + long);
-    v.connect(end);
-    src.start(at, HISS[shape] ? Math.random() * 0.9 : undefined);
-    src.stop(at + long);
-  }
-  const sing = (layers, after = 0) => { for (const l of layers) layer(audio, out, hiss, audio.currentTime + after, l); };
 
-  // `kind`: whose explosion it is.
-  function play(name, kind) {
+  // `kind`: whose explosion it is. `side`: where on the screen, -1 left to 1 right.
+  function play(name, kind, side) {
     if (muted || !audio) return;
-    if (name === 'boom' && kind === 'barrel') name = 'barrel';
-    else if (name === 'boom' && kind === 'missile') name = 'hit';
-    const mine = name === 'hit' ? CHOICES.missile[chosen.missile].hit : name === 'barrel' ? CHOICES.barrel[chosen.barrel].hit : CHOICES[name] ? CHOICES[name][chosen[name]].fire : SOUNDS[name];
-    if (!mine) return;
+    if (name === 'boom') name = kind === 'barrel' ? 'barrel' : 'missile-hit';
+    if (!SOUNDS[name] && !LOUD[name]) return;
     const now = audio.currentTime;
     if (now - (last[name] ?? -9) < (GAP[name] || 0)) return;
     last[name] = now;
-    sing(mine);
+    if (LOUD[name]) tape(name, fileOf(name), side);
+    else sing(SOUNDS[name]);
   }
   // Choosing a tower's sound plays it, also while the game is muted.
-  function choose(tower, i) {
+  let turn = 0;
+  async function choose(tower, i) {
     chosen[tower] = i;
-    try { localStorage.setItem('td-tones', JSON.stringify(chosen)); } catch { /* private window */ }
+    try { localStorage.setItem('td-sounds', JSON.stringify(chosen)); } catch { /* private window */ }
     wake();
     if (!audio) return;
-    const { fire, hit } = CHOICES[tower][i];
-    if (fire) sing(fire);
-    if (hit) sing(hit, fire ? 0.6 : 0);
+    const mine = ++turn, sounds = tower === 'missile' ? ['missile', 'missile-hit'] : [tower], files = sounds.map(fileOf);
+    await Promise.all(files.map(load));
+    if (mine === turn) sounds.forEach((s, n) => tape(s, files[n], 0, n * 0.9, 1.3)); // only the last one touched is heard
   }
   // Browsers allow sound only after a tap.
-  function wake() { try { if (!audio) { audio = new AudioContext(); out = connect(audio); hiss = noise(audio); } audio.resume(); } catch { /* no sound here */ } }
+  function wake() { try { if (!audio) { audio = new AudioContext(); out = connect(audio); for (const s in LOUD) load(fileOf(s)); } audio.resume(); } catch { /* no sound here */ } }
   function toggle() {
     muted = !muted;
     try { localStorage.setItem('td-muted', muted ? '1' : '0'); } catch { /* private window */ }
     return muted;
   }
-  TD.sound = { play, wake, toggle, choose, chosen, CHOICES, isMuted: () => muted, parts: { connect, noise, layer } };
+  TD.sound = { play, wake, toggle, choose, chosen, CHOICES, isMuted: () => muted, tapes };
 })();
