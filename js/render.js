@@ -25,9 +25,10 @@
   function follow(dt) { if (!glide) return; const k = Math.min(1, dt * 12); view.x += (glide.x - view.x) * k; view.y += (glide.y - view.y) * k; if (Math.hypot(glide.x - view.x, glide.y - view.y) < 0.4) { view.x = glide.x; view.y = glide.y; glide = null; } }
   function clampCamera() {
     glide = null;
-    const keep = (at, size, lo, hi) => { const a = size - hi * view.hw, b = -lo * view.hw; const mid = (a + b) / 2, [low, high] = a > b ? [mid, mid] : [a, b]; return Math.max(low - slack, Math.min(high + slack, at)); };
-    view.x = keep(view.x, view.w, U.x0 - 0.6, U.x1 + 0.6);
-    view.y = keep(view.y, view.h, U.y0 - 0.9, (map.cols + map.rows) * K + 1);
+    const keep = (at, size, lo, hi, free = 0) => { // free: pixels it may slide on, out from behind the towers on the right
+      const a = size - hi * view.hw, b = -lo * view.hw; const mid = (a + b) / 2, [low, high] = a > b ? [mid, mid] : [a, b]; return Math.max(low - slack - free, Math.min(high + slack, at)); };
+    view.x = keep(view.x, view.w, U.x0 - 0.6, U.x1 + 0.6, 110);
+    view.y = keep(view.y, view.h, U.y0 - 0.9, (map.cols + map.rows) * K + 1, view.h > view.w ? view.h * 0.12 : 0);
   }
   function resize(canvas) {
     const b = canvas.parentElement.getBoundingClientRect();
@@ -35,10 +36,10 @@
     view.w = b.width; view.h = b.height; view.ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(view.w * view.ratio); canvas.height = Math.round(view.h * view.ratio);
     view.fit = Math.min(view.w / (map.cols + map.rows + 0.6), view.h / ((map.cols + map.rows) * K + 2.1));
-    // Start close, with the castle in the middle and the map almost as wide as the screen.
-    const cover = Math.max(view.w / (map.cols + map.rows), view.h / ((map.cols + map.rows) * K)) * 0.84;
-    view.hw = Math.max(view.fit, 21, Math.min(view.fit * 1.52, cover));
-    view.x = view.w / 2 - heart[0] * view.hw; view.y = view.h / 2 - (heart[1] - 0.4) * view.hw;
+    // Start close, with the castle in the middle and the map as wide as the screen.
+    const cover = Math.max(view.w / (map.cols + map.rows), view.h / ((map.cols + map.rows) * K));
+    view.hw = Math.max(view.fit, 24, Math.min(view.fit * 1.75, cover));
+    view.x = view.w / 2 - heart[0] * view.hw; view.y = view.h * (view.h > view.w ? 0.35 : 0.5) - (heart[1] - 0.4) * view.hw; // upright the towers take the lower right corner
     clampCamera();
     sky = document.createElement('canvas'); sky.width = canvas.width; sky.height = canvas.height; A.sky(sky);
     bake();

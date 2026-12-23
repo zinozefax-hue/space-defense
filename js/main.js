@@ -35,9 +35,14 @@
     const b = el('button', 'card');
     b.dataset.tower = type;
     b.style.setProperty('--tone', t.color);
-    b.append(el('canvas'), el('b', '', t.name), el('small', '', t.about), el('span', 'price', t.cost));
+    const tag = el('span', 'tag');
+    tag.append(el('b', '', t.name), el('span', 'price', t.cost));
+    b.append(el('canvas'), tag);
     $('cards').append(b);
   }
+
+  // Their places on the arc: a sixth of a turn up and a sixth down from the middle one.
+  [...$('cards').children].forEach((b, i, all) => { const a = ((i / (all.length - 1)) * 2 - 1) * (Math.PI / 3); b.style.setProperty('--y', (Math.sin(a) / Math.sin(Math.PI / 3)).toFixed(3)); b.style.setProperty('--b', ((1 - Math.cos(a)) * 2).toFixed(3)); });
 
   function pick(type) {
     if (game.money < TD.towers[type].cost && ui.picked !== type) return toast(T.noMoney);
@@ -100,7 +105,7 @@
   $('cards').addEventListener('click', (e) => { const b = e.target.closest('[data-tower]'); if (b && !(drag && drag.moved)) pick(b.dataset.tower); drag = null; });
   $('cards').addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-tower]');
-    drag = b ? { type: b.dataset.tower, x: e.clientX, y: e.clientY, moved: false } : null;
+    drag = b ? { type: b.dataset.tower, x: e.clientX, y: e.clientY, moved: false, home: b.getBoundingClientRect() } : null;
   });
   addEventListener('pointermove', (e) => {
     if (!drag || !running) return;
@@ -110,19 +115,21 @@
       drag.moved = true;
       if (ui.selected) select(null);
       ui.picked = drag.type;
+      document.body.classList.add('dragging'); // the arc fades, and a tower can also be dropped behind it
       refresh();
     }
     ui.hover = cellOf(e);
   });
   addEventListener('pointerup', (e) => {
     if (!drag || !drag.moved) return;
-    const { x, y } = cellOf(e);
-    if (document.elementFromPoint(e.clientX, e.clientY) === canvas) { if (!E.build(game, ui.picked, x, y)) toast(T.blocked); }
+    const { x, y } = cellOf(e), h = drag.home, back = e.clientX > h.left && e.clientX < h.right && e.clientY > h.top && e.clientY < h.bottom;
+    if (!back && document.elementFromPoint(e.clientX, e.clientY) === canvas) { if (!E.build(game, ui.picked, x, y)) toast(T.blocked); }
+    document.body.classList.remove('dragging');
     ui.picked = ui.hover = null;
     setTimeout(() => { drag = null; }, 0);
     refresh();
   });
-  addEventListener('pointercancel', () => { if (drag) { drag = null; ui.picked = ui.hover = null; refresh(); } });
+  addEventListener('pointercancel', () => { if (drag) { document.body.classList.remove('dragging'); drag = null; ui.picked = ui.hover = null; refresh(); } });
   $('ring').addEventListener('click', (e) => {
     const b = e.target.closest('button'), t = ui.selected;
     if (!b || !t) return;
@@ -288,6 +295,7 @@
     set('wave', `${game.wave}/${TD.waves.length}`);
     set('speed', `×${speed}`);
     $('ring').hidden = !ui.selected;
+    document.body.classList.toggle('tuning', !!ui.selected); // the upgrades get the whole screen
     for (const b of $('cards').children) {
       b.classList.toggle('poor', game.money < TD.towers[b.dataset.tower].cost);
       b.classList.toggle('on', ui.picked === b.dataset.tower);
