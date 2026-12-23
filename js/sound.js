@@ -45,7 +45,7 @@
     lost: ['מנגינה עצובה', 'כיבוי מערכות', 'התמוטטות'],
   };
   const LOUD = { laser: 0.4, particle: 0.6, missile: 0.5, 'missile-hit': 0.75, tesla: 0.75, barrel: 1.1, kill: 0.4, leak: 1, build: 0.6, upgrade: 0.65, boss: 1, waveDone: 0.7, won: 0.9, lost: 0.9, lay: 0.55, made: 0.25, sell: 0.55 };
-    const chosen = { laser: 2, particle: 1, missile: 0, tesla: 0, barrel: 3, kill: 0, leak: 0, build: 0, upgrade: 0, boss: 0, waveDone: 0, won: 0, lost: 0 }; // Dad's choice, counted from 0; a player can pick others on their own device
+    const chosen = { laser: 2, particle: 1, missile: 0, tesla: 0, barrel: 3, kill: 0, leak: 0, build: 0, upgrade: 0, boss: 0, waveDone: 0, won: 2, lost: 0 }; // Dad's choice, counted from 0; a player can pick others on their own device
   try { const kept = JSON.parse(localStorage.getItem('td-sounds')) || {}; for (const t in chosen) if (CHOICES[t][kept[t]]) chosen[t] = kept[t]; } catch { /* nothing kept */ }
 
   const tapes = {}; // file name: the recording, 'none' when it cannot be read, or the wait for it
