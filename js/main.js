@@ -333,35 +333,34 @@
       return r;
     };
     if (kind === 'intro') {
-      parts.push(row(['grunt', 'drone', 'tank', 'manta', 'blob'], 'enemy'), el('h1', '', T.title));
-      const old = kept();
-      if (reached() > 1) parts.push(el('p', 'best', T.reached(reached(), LAST)));
-      const pair = el('div', 'pair');
-      if (old) parts.push(button(T.carryOn(old.stage, old.wave + 1), 'main', () => { adopt(old); closeSheet(); }));
-      else parts.push(button(reached() > 1 ? T.goStage(reached()) : T.play, 'main', () => begin(reached())));
-      if (old || reached() > 1) pair.append(button(T.stages, 'second', () => openSheet('stages')));
-      pair.append(button(T.exit, 'second out', leave));
-      parts.push(pair);
-      if (location.protocol !== 'file:') parts.push(el('small', 'version', T.version(new Date(document.lastModified))));
+      const old = kept(), top = reached(), stars = starsOf(), now = old ? old.stage : top;
+      const logo = el('h1', 'logo', T.title), sky = el('canvas', 'space'), worlds = el('div', 'worlds'), go = el('div', 'go');
+      logo.dir = 'ltr';
+      TD.worlds.forEach((name, world) => {
+        const mine = TD.stages.map((s, i) => (s.world === world ? i + 1 : 0)).filter(Boolean), open = top >= mine[0];
+        const box = el('section', open ? 'world' : 'world locked'), globe = el('div', 'globe'), about = el('div', 'about');
+        globe.append(el('canvas'));
+        TD.art.stops(world).forEach(([x, y], i) => {
+          const n = mine[i], b = button(n, `dot${stars[n] || n < top ? ' done' : ''}${n === now ? ' now' : ''}`, () => (!old ? begin(n) : old.stage === n ? resumeOld() : openSheet('sure', n)));
+          b.style.left = `${x * 100}%`;
+          b.style.top = `${y * 100}%`;
+          b.disabled = n > top;
+          b.setAttribute('aria-label', T.stage(n));
+          globe.append(b);
+        });
+        const done = mine.filter((n) => stars[n] || n < top).length;
+        about.append(el('h2', '', name), el('small', '', open ? T.progress(done, mine.length) : T.locked(mine[0] - 1)));
+        if (open) about.append(el('small', 'sum', `★ ${mine.reduce((a, n) => a + (stars[n] || 0), 0)}/${mine.length * 3}`));
+        box.append(globe, about);
+        worlds.append(box);
+      });
+      const resumeOld = () => { adopt(old); closeSheet(); };
+      go.append(old ? button(T.carryOn(old.stage, old.wave + 1), 'main', resumeOld) : button(top > 1 ? T.goStage(top) : T.play, 'main', () => begin(top)), button(T.exit, 'second out', leave));
+      parts.push(sky, logo, worlds, go);
+      if (location.protocol !== 'file:') go.append(el('small', 'version', T.version(new Date(document.lastModified))));
+      requestAnimationFrame(paintWorlds);
     } else if (kind === 'paused') {
       parts.push(el('h1', '', T.paused), button(T.resume, 'main', closeSheet), button(T.restart, 'second', () => openSheet('sure')));
-    } else if (kind === 'stages') {
-      const top = reached(), stars = starsOf(), old = kept();
-      parts.push(el('h1', '', T.stages));
-      TD.worlds.forEach((name, world) => {
-        const line = el('div', 'stages');
-        TD.stages.forEach((s, i) => {
-          if (s.world !== world) return;
-          const n = i + 1, b = button('', 'stage', () => (old ? openSheet('sure', n) : begin(n)));
-          b.append(el('b', '', n), el('small', '', n > top ? '' : '★'.repeat(stars[n] || 0) + '☆'.repeat(3 - (stars[n] || 0))));
-          b.disabled = n > top;
-          b.classList.toggle('on', n === top);
-          b.setAttribute('aria-label', T.stage(n));
-          line.append(b);
-        });
-        parts.push(el('h2', '', name), line);
-      });
-      parts.push(button(T.backUp, 'main', () => openSheet('intro')));
     } else if (kind === 'how') {
       const list = el('ul');
       T.help.forEach((h) => list.append(el('li', '', h)));
@@ -392,17 +391,50 @@
         for (let i = 0; i < 3; i++) stars.append(el('span', i < E.stars(game) ? 'on' : '', '★'));
         parts.push(stars);
       } else parts.push(row(['grunt', 'mothership', 'grunt'], 'enemy'));
-      if (!won) parts.push(el('h1', '', T.lost), el('p', '', T.lostNote(game.wave)), button(T.again, 'main', restart), button(T.stages, 'second', () => openSheet('stages')));
+      if (!won) parts.push(el('h1', '', T.lost), el('p', '', T.lostNote(game.wave)), button(T.again, 'main', restart), button(T.stages, 'second', () => openSheet('intro')));
       else {
         const n = game.stage, more = n < LAST, world = more && TD.stages[n].world !== TD.stages[n - 1].world;
         parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(game.lives)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
-        parts.push(more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('stages')), button(T.sameStage, 'second', restart));
+        parts.push(world ? button(T.fly, 'main', () => { openSheet('intro'); fly(TD.stages[n].world); }) : more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('intro')), button(T.sameStage, 'second', restart));
       }
     }
     box.replaceChildren(...parts);
     $('sheet').dataset.kind = kind;
     $('sheet').hidden = false;
     box.querySelector('.main').focus({ preventScroll: true });
+  }
+  // A world is finished: a rocket leaves its castle and lands on the next planet, which lights up.
+  function fly(world) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = $('sheet-body'), planets = box.querySelectorAll('.world'), next = planets[world], rocket = el('div', 'rocket');
+    const base = box.getBoundingClientRect(), spot = (globe, x, y) => { const b = globe.getBoundingClientRect(); return [b.left - base.left + b.width * x, b.top - base.top + b.height * y]; };
+    const from = spot(planets[world - 1].querySelector('.globe'), 0.5, 0.2), to = spot(next.querySelector('.globe'), ...TD.art.stops(world)[0]);
+    const over = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - base.height * 0.12]; // the top of its arc
+    const point = (t) => [0, 1].map((k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * over[k] + t * t * to[k]);
+    const frames = Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40, [x, y] = point(t), [p, q] = point(Math.max(0, t - 0.01)), [r, s] = point(Math.min(1, t + 0.01));
+      return { transform: `translate(${x}px, ${y}px) rotate(${Math.atan2(s - q, r - p) + Math.PI / 2}rad) scale(${0.45 + Math.sin(t * Math.PI) * 0.75})` };
+    });
+    rocket.innerHTML = '<svg viewBox="-20 -34 40 84" aria-hidden="true"><path class="flame" fill="#ffb545" d="M-7 20Q0 58 7 20z"/><path fill="#e0457f" d="M-9 4L-18 22L-8 18zM9 4L18 22L8 18z"/><path fill="#fff4f0" d="M0-32C12-20 12 4 8 20H-8C-12 4-12-20 0-32z"/><path fill="#d9b9c6" d="M0-32C12-20 12 4 8 20H1z"/><circle cy="-7" r="5" fill="#4fc3c9" stroke="#4a2347" stroke-width="2"/></svg>';
+    next.classList.add('locked', 'waiting');
+    box.append(rocket);
+    S.play('upgrade');
+    rocket.animate(frames, { duration: 3400, easing: 'cubic-bezier(.45, 0, .4, 1)', fill: 'both' }).onfinish = () => {
+      rocket.remove();
+      if (!next.isConnected) return; // the player already went on
+      next.classList.remove('locked', 'waiting');
+      next.classList.add('landed');
+      S.play('waveDone');
+    };
+  }
+  // The planets of the opening screen, painted to the size they have on this device
+  function paintWorlds() {
+    if ($('sheet').dataset.kind !== 'intro' || $('sheet').hidden) return;
+    const k = Math.min(2, devicePixelRatio || 1);
+    const size = (c) => { c.width = Math.round(c.clientWidth * k); c.height = Math.round(c.clientHeight * k); return c.width > 0 && c.height > 0; };
+    const sky = document.querySelector('.space');
+    if (size(sky)) TD.art.space(sky);
+    document.querySelectorAll('.globe canvas').forEach((c, world) => { if (size(c)) TD.art.planet(c, world); });
   }
   function closeSheet() { $('sheet').hidden = true; running = true; refresh(); }
   // Puts a game on the table: its map, the look of its world, and nothing left over from the one before.
@@ -449,6 +481,7 @@
   function layout() {
     R.resize(canvas);
     if (ui.selected) select(ui.selected);
+    paintWorlds();
     for (const b of $('cards').children) R.icon(b.querySelector('canvas'), 'tower', b.dataset.tower);
   }
   new ResizeObserver(layout).observe(canvas.parentElement);

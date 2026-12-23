@@ -273,5 +273,45 @@
     const s = 0.15 + rank * 0.02, m = z + 0.26, [x] = P(0, 0), up = P(0, 0, m + s * 2.1)[1], mid = P(0, 0, m)[1], low = P(0, 0, m - s * 1.5)[1];
     poly(c, [[x, up], [x - s, mid], [x, mid + s * 0.4], [x, up]], '#8beaf2', 0); poly(c, [[x, up], [x + s, mid], [x, mid + s * 0.4]], '#35b6cc', 0); poly(c, [[x, low], [x - s, mid], [x, mid + s * 0.4]], '#43c4d6', 0); poly(c, [[x, low], [x + s, mid], [x, mid + s * 0.4]], '#1a86a0', 0);
   }
-  TD.art = { setWorld, get world() { return W; }, TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
+  // ---------------------------------------------------------------- the worlds as planets, for the opening screen
+  // Places on a planet are in its radius, from its middle. The stops of the seven stages, and the road through them up to the castle.
+  const STOPS = [[-0.42, 0.7], [0.2, 0.68], [0.64, 0.3], [0.05, 0.16], [-0.58, 0.02], [-0.34, -0.42], [0.2, -0.36]];
+  const GLOBE = { x: 0.5, y: 0.555, r: 0.375 }; // the planet inside its square picture
+  const side = (n) => (n % 2 ? -1 : 1); // every other planet is mirrored, so the roads differ
+  const stops = (n) => STOPS.map(([x, y]) => [GLOBE.x + x * side(n) * GLOBE.r, GLOBE.y + y * GLOBE.r]);
+  function planet(canvas, n) {
+    const c = canvas.getContext('2d'), w = canvas.width, before = W, m = side(n);
+    W = WORLDS[n];
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w);
+    const halo = c.createRadialGradient(w * GLOBE.x, w * GLOBE.y, w * GLOBE.r * 0.9, w * GLOBE.x, w * GLOBE.y, w * GLOBE.r * 1.17), glow = W.night ? '90,200,230' : '255,170,205';
+    halo.addColorStop(0, `rgba(${glow},.5)`); halo.addColorStop(1, `rgba(${glow},0)`); c.fillStyle = halo; c.fillRect(0, 0, w, w);
+    c.translate(w * GLOBE.x, w * GLOBE.y); c.scale(w * GLOBE.r, w * GLOBE.r);
+    const stand = (kind, k, x, y, s, turn) => { c.save(); c.translate(x, y); c.rotate(turn); c.scale(s, s); if (kind === 'keep') keep(c); else if (kind === 'gate') gate(c, 1); else scenery[kind](c, k); c.restore(); };
+    // Houses and trees all around the edge, each standing straight up from the ground under it.
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + 0.1; if (Math.abs(Math.atan2(Math.sin(a - m * 0.1), Math.cos(a - m * 0.1))) < 0.3) continue; stand(i % 5 === 1 || i % 5 === 3 ? 'house' : 'tree', i * 7 % 6, Math.sin(a) * 0.965, -Math.cos(a) * 0.965, 0.15 + (i * 5 % 4) * 0.012, a); }
+    c.save(); c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fillStyle = W.floor[0]; c.fill(); c.clip();
+    // the paving of the fortress, bent around the ball
+    const on = (u, v) => { const x = Math.sin(u) * Math.cos(v), y = Math.sin(v), z = Math.cos(u) * Math.cos(v), t = 0.42, q = y * Math.cos(t) - z * Math.sin(t), b = 0.5 * m; return [x * Math.cos(b) - q * Math.sin(b), x * Math.sin(b) + q * Math.cos(b), y * Math.sin(t) + z * Math.cos(t)]; };
+    const d = Math.PI / 15;
+    for (let i = -15; i < 15; i++) for (let j = -7; j < 7; j++) { const q = [on(i * d, j * d), on((i + 1) * d, j * d), on((i + 1) * d, (j + 1) * d), on(i * d, (j + 1) * d)]; if (q.some((p) => p[2] < -0.05)) continue; const mid = [0, 1].map((k) => q.reduce((a, p) => a + p[k], 0) / 4); poly(c, q.map((p) => [0, 1].map((k) => mid[k] + (p[k] - mid[k]) * 0.88)), W.tiles[(i * 7 + j * 3 + 300) % 3], 0); }
+    for (const [x, y, r] of [[-0.8, 0.33, 0.13], [0.42, -0.02, 0.12], [-0.06, -0.12, 0.1], [0.66, -0.36, 0.13], [-0.14, 0.43, 0.09]]) { oval(c, x * m, y, r * 1.35 + 0.025, r * 0.8 + 0.025, W.pale[0], m * 0.3); oval(c, x * m, y, r * 1.35, r * 0.8, W.pool[1], m * 0.3); oval(c, x * m + 0.012, y + 0.018, r * 1.25, r * 0.68, W.pool[0], m * 0.3); line(c, [[x * m - r * 0.5, y], [x * m + r * 0.2, y - 0.02]], 0.012, W.pool[2]); }
+    // the road
+    const all = [[-0.8, 0.6], ...STOPS, [0.12, -0.8]].map(([x, y]) => [x * m, y]), road = [];
+    for (let i = 0; i < all.length - 1; i++) { const [a, b, e, f] = [all[i - 1] || all[i], all[i], all[i + 1], all[i + 2] || all[i + 1]]; for (let k = 0; k <= 12; k++) { const t = k / 12; road.push([0, 1].map((o) => 0.5 * (2 * b[o] + (e[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * e[o] - f[o]) * t * t + (3 * b[o] - a[o] - 3 * e[o] + f[o]) * t * t * t))); } }
+    line(c, road.map(([x, y]) => [x + 0.015, y + 0.03]), 0.17, `rgba(${W.shade},.4)`); line(c, road, 0.165, W.pale[0]); line(c, road, 0.125, W.path[1]);
+    const dark = c.createRadialGradient(-0.35, -0.42, 0.5, -0.2, -0.25, 1.38); dark.addColorStop(0, `rgba(${W.shade},0)`); dark.addColorStop(1, `rgba(${W.night ? '6,3,24' : W.shade},.72)`); c.fillStyle = dark; c.fillRect(-1, -1, 2, 2);
+    c.restore();
+    for (const [kind, k, x, y] of [['house', 2, 0.4, -0.6], ['tree', 1, -0.5, -0.66], ['house', 1, -0.08, -0.52], ['tree', 3, 0.56, -0.62], ['tree', 2, -0.72, -0.28], ['tree', 4, -0.2, -0.13], ['house', 4, 0.8, 0.02], ['tree', 5, 0.24, -0.08], ['house', 3, -0.22, 0.02], ['tree', 0, 0.3, 0.42], ['house', 5, -0.42, 0.42], ['tree', 1, -0.62, 0.36], ['tree', 3, 0.56, 0.68], ['house', 0, -0.06, 0.92], ['tree', 2, 0.24, 0.93]])
+      stand(kind, k, x * m, y, 0.135 * (0.7 + 0.45 * Math.sqrt(Math.max(0, 1 - x * x - y * y))), x * m * 0.45);
+    stand('gate', 0, -0.8 * m, 0.6, 0.17, -0.3 * m); stand('keep', 0, 0.12 * m, -0.84, 0.21, 0.1 * m);
+    W = before;
+  }
+  // The dark around the planets
+  function space(canvas) {
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, u = Math.max(w, h); let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const g = c.createLinearGradient(0, 0, w * 0.3, h); ['#0d0a26', '#1f1447', '#3a1a55'].forEach((col, i) => g.addColorStop(i / 2, col)); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (const [x, y, r, col] of [[0.85, 0.25, 0.5, '220,80,150'], [0.12, 0.8, 0.5, '40,130,190'], [0.45, 0.5, 0.4, '120,60,200']]) { const n = c.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * u); n.addColorStop(0, `rgba(${col},.3)`); n.addColorStop(1, `rgba(${col},0)`); c.fillStyle = n; c.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 260; i++) { const r = u * (0.0007 + rnd() ** 3 * 0.0022); oval(c, rnd() * w, rnd() * h, r, r, `rgba(255,250,240,${0.35 + rnd() * 0.6})`); }
+  }
+  TD.art = { planet, stops, space, setWorld, get world() { return W; }, TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
 })();

@@ -1,4 +1,4 @@
-# Space Defense (מגיני החלל)
+# ZINO TD (folder and address: space-defense; it was called מגיני החלל until 23.12.2026)
 
 A tower defense game for Dad and the family. Dad is not a programmer: answer in simple, warm Hebrew, describe changes
 as what changed in the game, and end with a `**בקיצור:**` line.
@@ -35,7 +35,8 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - Leaving (from the menu or the opening screen) closes the app with `window.close()`; where that is refused a goodbye screen explains how to leave.
 - The towers to buy stand at the top, never on the map (Dad), small and round in a gentle arch: under the top bar when the device is upright, inside the top bar when it lies on its side. The touch area is wider than the circle, so a finger can pick them.
 - **Stages and worlds** (Dad): winning opens the next stage, with a completely different map and slightly stronger robots (`STAGE_HP` in `config.js`). Seven maps make a world, then the scenery changes: world 1 is the pink fortress, world 2 is dark space. Maps are in `js/maps.js`, the look of each world is `WORLDS` in `art.js` plus `body[data-world]` in `style.css`. Tests check every map. In a simulation an ordinary player wins about 70% of stage 1 and about 25% of stage 14.
-- Progress on the device: `td-stage` (highest open stage) and `td-stars`. "Choose a stage" on the opening screen goes back to any open one.
+- Progress on the device: `td-stage` (highest open stage) and `td-stars`.
+- **The opening screen** (Dad): the name ZINO TD, and every world is a planet with its own terrain (`planet` in `art.js`) and a road with a dot for each of its stages; a tap on an open dot plays it. After the last stage of a world a rocket flies to the next planet (`fly` in `main.js`).
 - The opening screen has no instructions (Dad: everyone knows how to play); they are only under "how to play" in the three-dots menu.
 - The game opens zoomed in on the castle, the map as wide as the screen (Dad sent a picture); two fingers still zoom out to the whole map.
 - The sounds of the towers were chosen by Dad (23.12.2026): laser 3, particles 2, missile 1, tesla 1, barrels 4 (`chosen` in `sound.js`). He found synthesized ones too simple, so they are recordings mixed in layers (`sounds/`, sources in `SOURCES.md`, only public domain). The other sounds are recordings too, three to choose from, not yet chosen by him. "Choose sounds" in the three-dots menu still lets each player pick others on their own device.
