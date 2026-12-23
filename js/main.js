@@ -343,7 +343,8 @@
         mark();
         parts.push(el('h2', '', TD.towers[type].name), line);
       }
-      parts.push(button(T.back, 'main', closeSheet));
+      // Opened by its own link (#tones): back goes to the opening screen, so a kept game is not lost.
+      parts.push(button(T.back, 'main', () => { if (location.hash !== '#tones') return closeSheet(); history.replaceState(null, '', location.pathname); openSheet('intro'); }));
     } else if (kind === 'bye') {
       parts.push(el('h1', '', T.bye), el('p', '', T.byeNote), button(T.byeBack, 'main', () => openSheet('intro')));
     } else if (kind === 'quit') {
@@ -425,6 +426,6 @@
   TD.game = game;
   layout();
   refresh();
-  openSheet('intro');
+  openSheet(location.hash === '#tones' ? 'tones' : 'intro');
   requestAnimationFrame(frame);
 })();
