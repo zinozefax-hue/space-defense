@@ -34,10 +34,11 @@
     return { x: s.ax + s.dx * k, y: s.ay + s.dy * k, dx: s.dx, dy: s.dy };
   }
 
-  function create(stage = 1) {
+  function create(stage = 1, bonus = 0) {
     enter(stage);
     return {
-      stage, money: config.startMoney + config.stageMoney * (stage - 1), lives: config.startLives, wave: 0, status: 'ready', // ready | wave | won | lost
+      stage, money: config.startMoney + config.stageMoney * (stage - 1) + bonus, lives: config.startLives, passed: 0, // passed = enemies that got into the castle
+      wave: 0, status: 'ready', // ready | wave | won | lost
       time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], barrels: [], events: [], nextId: 1,
     };
   }
@@ -259,6 +260,7 @@
       if (e.dist >= pathLength) {
         e.gone = true;
         g.lives = Math.max(0, g.lives - kind.harm);
+        g.passed++;
         g.events.push({ type: 'leak', x: e.x, y: e.y });
       }
     }
@@ -300,7 +302,7 @@
   // Between waves the whole game fits in a small note, so closing the app loses nothing.
   function save(g) {
     if (g.status !== 'ready') return null;
-    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent, stock }) => ({ type, x, y, up: { ...up }, spent, ...(type === 'barrel' && { stock }) })), barrels: g.barrels.map(({ dist, damage, splash, fire }) => ({ dist, damage, splash, fire })) };
+    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, passed: g.passed, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent, stock }) => ({ type, x, y, up: { ...up }, spent, ...(type === 'barrel' && { stock }) })), barrels: g.barrels.map(({ dist, damage, splash, fire }) => ({ dist, damage, splash, fire })) };
   }
   function load(note) {
     const stage = (note && note.stage) || 1; // notes from before there were stages belong to the first
@@ -313,10 +315,10 @@
       g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0 });
     }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
-    return Object.assign(g, { money: note.money + back, lives: note.lives, wave: note.wave });
+    return Object.assign(g, { money: note.money + back, lives: note.lives, passed: note.passed ?? config.startLives - note.lives, wave: note.wave }); // older notes did not count
   }
 
-  const stars = (g) => (g.status !== 'won' ? 0 : g.lives >= 18 ? 3 : g.lives >= 10 ? 2 : 1);
+  const stars = (g) => (g.status !== 'won' ? 0 : !g.passed ? 3 : g.passed <= config.twoStars ? 2 : 1);
 
   TD.engine = { get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, canLay, layBarrel, stars, pointAt };
 })();

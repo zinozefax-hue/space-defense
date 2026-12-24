@@ -367,6 +367,7 @@
           b.style.left = `${x * 100}%`;
           b.style.top = `${y * 100}%`;
           b.disabled = n > top;
+          if (stars[n]) b.dataset.stars = '★'.repeat(stars[n]);
           b.setAttribute('aria-label', T.stage(n));
           globe.append(b);
         });
@@ -416,7 +417,7 @@
       if (!won) parts.push(el('h1', '', T.lost), el('p', '', T.lostNote(game.wave)), button(T.again, 'main', restart), button(T.stages, 'second', () => openSheet('intro')));
       else {
         const n = game.stage, more = n < LAST, world = more && TD.stages[n].world !== TD.stages[n - 1].world;
-        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(TD.nameOf('mothership', n), game.lives)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
+        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(TD.nameOf('mothership', n), game.lives)), el('p', 'best', game.passed ? T.slipped(game.passed, more && TD.config.starBonus) : T.starBonus(TD.config.starBonus, more)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
         parts.push(world ? button(T.fly, 'main', () => { openSheet('intro'); fly(TD.stages[n].world); }) : more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('intro')), button(T.sameStage, 'second', restart));
       }
     }
@@ -468,7 +469,12 @@
     speed = 1;
     R.enter(canvas, g.stage);
   }
-  function begin(stage) { forget(); adopt(E.create(stage)); closeSheet(); }
+  // Three stars in the stage before give extra money here.
+  function begin(stage) {
+    const bonus = starsOf()[stage - 1] === 3 ? TD.config.starBonus : 0;
+    forget(); adopt(E.create(stage, bonus)); closeSheet();
+    if (bonus) toast(T.bonusGiven(bonus));
+  }
   const restart = () => begin(game.stage);
 
   function handle(e) {
