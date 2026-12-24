@@ -258,7 +258,7 @@
       item('tones', T.tones, '', () => openSheet('tones')),
       item('how', T.how, '', () => openSheet('how')),
       item('again', T.restart, '', () => openSheet('sure')),
-      item('leave', T.leave, midWave, () => { pin(); leave(); }),
+      item('leave', T.leave, midWave, () => { pin(); toWorlds(); }),
       item('quit', T.quit, '', () => openSheet('quit')),
     ];
     items.at(-2).classList.add('last');
@@ -275,15 +275,28 @@
   }
   function hideMenu() { $('menu').hidden = true; $('more').setAttribute('aria-expanded', 'false'); }
   function closeMenu() { hideMenu(); running = true; refresh(); }
-  // Really out: the game closes itself. Where the device does not allow that, a goodbye screen says how to leave.
-  // What was saved waits for next time; in mid-wave that is the moment before the wave began.
-  function leave() {
+  // Out of the play, to the opening screen with the worlds. What was saved waits there.
+  function toWorlds() {
     adopt(kept() || E.create(game.stage));
     refresh();
+    openSheet('intro');
+  }
+  // The back button of a tablet does the same: it saves and goes to the worlds, instead of closing the game.
+  let back = null;
+  function watchBack() {
+    if (back) back.destroy();
+    back = null;
+    if (!running || !window.CloseWatcher || !matchMedia('(pointer: coarse)').matches) return;
+    back = new CloseWatcher();
+    back.onclose = () => { back = null; pin(); toWorlds(); };
+  }
+  // Really out, only from the opening screen: the game closes itself. Where the device does not allow that, a goodbye screen says how to leave.
+  // What was saved waits for next time; in mid-wave that is the moment before the wave began.
+  function leave() {
     openSheet('bye');
     window.close();
   }
-  function quit() { const old = pinned(); try { if (old) localStorage.setItem('td-game', old); else localStorage.removeItem('td-game'); } catch { /* private window */ } leave(); }
+  function quit() { const old = pinned(); try { if (old) localStorage.setItem('td-game', old); else localStorage.removeItem('td-game'); } catch { /* private window */ } toWorlds(); }
   $('more').addEventListener('click', openMenu);
   $('menu').addEventListener('click', (e) => { if (e.target === $('menu')) closeMenu(); });
   document.addEventListener('pointerdown', S.wake);
@@ -329,6 +342,7 @@
     if (kind === 'intro' || kind === 'paused') fromMenu = kind === 'paused';
     else if (!$('menu').hidden) fromMenu = true;
     running = false;
+    if (kind === 'intro') watchBack();
     ui.held = null;
     hideMenu();
     const box = $('sheet-body');
@@ -444,7 +458,7 @@
     if (size(sky)) TD.art.space(sky);
     document.querySelectorAll('.globe canvas').forEach((c, world) => { if (size(c)) TD.art.planet(c, world); });
   }
-  function closeSheet() { $('sheet').hidden = true; running = true; refresh(); }
+  function closeSheet() { $('sheet').hidden = true; running = true; watchBack(); refresh(); }
   // Puts a game on the table: its map, the look of its world, and nothing left over from the one before.
   function adopt(g) {
     game = TD.game = g;
