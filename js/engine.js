@@ -4,7 +4,7 @@
   const { config } = TD;
 
   // The ground of the current stage. Only one stage is in play at a time.
-  let map, segments, pathLength, pathCells, blocked, place = 0;
+  let map, segments, pathLength, pathCells, blocked, pads, place = 0;
   function enter(stage) {
     if (stage === place) return;
     place = stage;
@@ -22,6 +22,7 @@
       for (let k = 0; k <= length; k++) pathCells.add(`${ax + dx * k},${ay + dy * k}`);
       pathLength += length;
     }
+    pads = new Set(map.pads.map(([x, y]) => `${x},${y}`)); // towers stand only on these
     blocked = new Set([...map.decor, ...map.holes].map(([x, y]) => `${x},${y}`));
   }
   enter(1);
@@ -59,8 +60,7 @@
   const towerAt = (g, x, y) => g.towers.find((t) => t.x === x && t.y === y);
 
   function canBuild(g, x, y) {
-    const key = `${x},${y}`;
-    return x >= 0 && y >= 0 && x < map.cols && y < map.rows && !pathCells.has(key) && !blocked.has(key) && !towerAt(g, x, y);
+    return pads.has(`${x},${y}`) && !towerAt(g, x, y);
   }
 
   function build(g, type, x, y) {
@@ -306,12 +306,14 @@
     const stage = (note && note.stage) || 1; // notes from before there were stages belong to the first
     if (!note || note.v !== 3 || !(note.wave < TD.waves.length) || !TD.stages[stage - 1]) return null;
     const g = create(stage);
+    let back = 0;
     for (const t of note.towers) {
-      if (!TD.towers[t.type] || !canBuild(g, t.x, t.y)) return null;
+      if (!TD.towers[t.type] || pathCells.has(`${t.x},${t.y}`) || blocked.has(`${t.x},${t.y}`) || towerAt(g, t.x, t.y)) return null;
+      if (!canBuild(g, t.x, t.y)) { back += t.spent; continue; } // built before there were platforms: its whole price comes back
       g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0 });
     }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
-    return Object.assign(g, { money: note.money, lives: note.lives, wave: note.wave });
+    return Object.assign(g, { money: note.money + back, lives: note.lives, wave: note.wave });
   }
 
   const stars = (g) => (g.status !== 'won' ? 0 : g.lives >= 18 ? 3 : g.lives >= 10 ? 2 : 1);

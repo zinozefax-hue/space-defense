@@ -124,11 +124,11 @@
       ui.picked = drag.type;
       refresh();
     }
-    ui.hover = cellOf(e);
+    ui.hover = padAt(e);
   });
   addEventListener('pointerup', (e) => {
     if (!drag || !drag.moved) return;
-    const { x, y } = cellOf(e);
+    const { x, y } = padAt(e);
     if (document.elementFromPoint(e.clientX, e.clientY) === canvas) { if (!E.build(game, ui.picked, x, y)) toast(T.blocked); }
     ui.picked = ui.hover = null;
     setTimeout(() => { drag = null; }, 0);
@@ -149,6 +149,13 @@
 
   // ---- the map
   const cellOf = (e) => { const b = canvas.getBoundingClientRect(); return R.cellAt(e.clientX - b.left, e.clientY - b.top); };
+  // The platform a finger means: the one under it, or a free one right beside it.
+  const padAt = (e) => {
+    const at = cellOf(e);
+    if (E.canBuild(game, at.x, at.y) || E.towerAt(game, at.x, at.y)) return at;
+    for (const [a, b] of [[1, 1], [0, 1], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, 1], [-1, -1]]) if (E.canBuild(game, at.x + a, at.y + b)) return { x: at.x + a, y: at.y + b };
+    return at;
+  };
   // One finger: place the chosen tower, or slide the map. Two fingers: closer or farther.
   const fingers = new Map();
   let slide = null; // where a press started, and whether it became a slide or a pinch
@@ -161,7 +168,7 @@
     ui.held = null;
     if (fingers.size === 1) {
       slide = { at: spot(e), moved: false };
-      ui.hover = cellOf(e);
+      ui.hover = padAt(e);
       // A finger that goes down on a barrel tower takes a barrel along; lifted without moving it is just a tap.
       const { x, y } = cellOf(e), t = !ui.picked && (R.towerAt(game, ...spot(e)) || E.towerAt(game, x, y));
       if (t && t.type === 'barrel' && t.stock > 0) ui.held = { tower: t, moved: false, reach: E.stats(t.type, t.up).splash, spot: null };
@@ -170,13 +177,13 @@
   canvas.addEventListener('pointermove', (e) => {
     const old = fingers.get(e.pointerId), now = spot(e);
     if (old && ui.held) { carry(e, now); fingers.set(e.pointerId, now); return; }
-    if (!old) { if (e.pointerType === 'mouse') ui.hover = cellOf(e); return; }
+    if (!old) { if (e.pointerType === 'mouse') ui.hover = padAt(e); return; }
     if (fingers.size === 2) {
       const other = [...fingers].find(([id]) => id !== e.pointerId)[1], far = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
       R.zoom(far(now) / far(old), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
       R.pan((now[0] - old[0]) / 2, (now[1] - old[1]) / 2);
     } else if (slide.moved && !ui.picked) R.pan(now[0] - old[0], now[1] - old[1]);
-    else if (ui.picked && !slide.moved) ui.hover = cellOf(e);
+    else if (ui.picked && !slide.moved) ui.hover = padAt(e);
     else if (Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) > 9) { slide.moved = true; R.pan(now[0] - old[0], now[1] - old[1]); }
     fingers.set(e.pointerId, now);
   });
@@ -204,7 +211,7 @@
     if (mine && running && ui.held && ui.held.moved) return letGo();
     ui.held = null;
     if (!mine || !running || slide.moved || (drag && drag.moved)) return; // a drag from a card is finished above
-    const { x, y } = cellOf(e);
+    const { x, y } = ui.picked ? padAt(e) : cellOf(e);
     const tower = E.towerAt(game, x, y) || (!ui.picked && R.towerAt(game, ...spot(e)));
     if (tower) return select(tower === ui.selected ? null : tower);
     if (!ui.picked) {
@@ -312,7 +319,7 @@
     const ready = game.status === 'ready';
     $('start').disabled = !ready;
     set('start-title', ready ? T.startWave(game.wave + 1) : T.waveRunning(game.wave));
-    const next = ready ? TD.waves[game.wave].map(([type, n]) => `${n} ${TD.enemies[type].name}`).join(', ') : T.left(game.enemies.length + game.queue.length);
+    const next = ready ? TD.waves[game.wave].map(([type, n]) => `${n} ${TD.nameOf(type, game.stage)}`).join(', ') : T.left(game.enemies.length + game.queue.length);
     set('start-note', next);
   }
 
@@ -395,7 +402,7 @@
       if (!won) parts.push(el('h1', '', T.lost), el('p', '', T.lostNote(game.wave)), button(T.again, 'main', restart), button(T.stages, 'second', () => openSheet('intro')));
       else {
         const n = game.stage, more = n < LAST, world = more && TD.stages[n].world !== TD.stages[n - 1].world;
-        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(game.lives)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
+        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(TD.nameOf('mothership', n), game.lives)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
         parts.push(world ? button(T.fly, 'main', () => { openSheet('intro'); fly(TD.stages[n].world); }) : more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('intro')), button(T.sameStage, 'second', restart));
       }
     }
@@ -456,7 +463,7 @@
     if (['build', 'upgrade', 'sell', 'lay', 'waveDone'].includes(e.type)) keep();
     if (e.type === 'waveDone') { toast(T.waveDone(e.wave, e.bonus)); }
     if (e.type === 'build' && E.towerAt(game, e.x, e.y)?.type === 'barrel') toast(T.barrelHint);
-    if (e.type === 'boss') toast(T.bossComing(TD.enemies[e.enemy].name));
+    if (e.type === 'boss') toast(T.bossComing(TD.nameOf(e.enemy, game.stage)));
     if (e.type === 'won') passed(game.stage, E.stars(game));
     if (e.type === 'won' || e.type === 'lost') { forget(); select(null); setTimeout(() => openSheet(e.type), 700); }
   }

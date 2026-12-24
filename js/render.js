@@ -5,7 +5,7 @@
   const TD = (globalThis.TD = globalThis.TD || {});
   const { art: A } = TD;
   let map = TD.map;
-  const { TAU, K, Z, WALL, P, INK, GOLD, poly, oval, line } = A;
+  const { TAU, K, Z, WALL, STAND, P, INK, GOLD, poly, oval, line } = A;
   const LIFT = 0.95; // how high flyers hover
   const FRAMES = 14, TURNS = 16; // pictures per walking cycle, and directions a creature can face
   const SIZE = 1.5; // creature size on screen against its size in the rules
@@ -76,7 +76,7 @@
   // Towers are tall: a tap on the roof counts too.
   function towerAt(g, sx, sy) {
     const a = (sx - view.x) / view.hw, b = (sy - view.y) / view.hw;
-    return g.towers.filter((t) => { const [x, y] = P(t.x, t.y, WALL); return Math.abs(a - x) < 0.48 && b < y + 0.3 && b > y - A.HEAD[t.type](grown(t)) * Z; }).sort((p, q) => q.x + q.y - p.x - p.y)[0];
+    return g.towers.filter((t) => { const [x, y] = P(t.x, t.y, STAND); return Math.abs(a - x) < 0.48 && b < y + 0.3 && b > y - A.HEAD[t.type](grown(t)) * Z; }).sort((p, q) => q.x + q.y - p.x - p.y)[0];
   }
 
   // ---- ready-made pictures; box = [left, top, right, bottom] in cells
@@ -106,7 +106,7 @@
   const TOWER = [-0.85, -2.6, 0.95, 0.7], TALL = [-0.85, -3.2, 0.95, 0.7];
 
   function drawTower(c, type, x, y, rank, kick, t, w, stock = 2) {
-    const [u, v] = P(x, y, WALL), color = TD.towers[type].color;
+    const [u, v] = P(x, y, STAND), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
     const out = type === 'barrel' ? stock : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, type === 'missile' ? TALL : TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
     paint();
@@ -187,7 +187,7 @@
     }
   }
   // The live wire from the ball on the tower down to its net
-  function feed(c, w, kick) { const p = under(w).list[0]; if (p && kick < 0.3) bolt(c, ...P(w.x, w.y, WALL + A.HEAD.particle(grown(w))), ...P(p.x, p.y), 0.035, 1 - kick / 0.3, GREEN); }
+  function feed(c, w, kick) { const p = under(w).list[0]; if (p && kick < 0.3) bolt(c, ...P(w.x, w.y, STAND + A.HEAD.particle(grown(w))), ...P(p.x, p.y), 0.035, 1 - kick / 0.3, GREEN); }
 
   function bolt(c, ax, ay, bx, by, width, alpha, col = VIOLET) {
     const d = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(3, Math.round(d / 0.28)), pts = [[ax, ay]];
@@ -240,7 +240,7 @@
     if (['laser', 'particle', 'missile', 'tesla'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
     if (!LIFE[e.type] || effects.length > 160) return;
     const kind = e.enemy && TD.enemies[e.enemy], onWall = ['build', 'upgrade', 'sell', 'made'].includes(e.type);
-    let [u, v] = onWall ? P(e.x, e.y, WALL) : bodyAt({ ...e, air: e.air || (kind && kind.air) });
+    let [u, v] = onWall ? P(e.x, e.y, STAND) : bodyAt({ ...e, air: e.air || (kind && kind.air) });
     if (e.type === 'upgrade') effects = effects.filter((o) => o.type !== 'upgrade' || o.u !== u || o.v !== v);
     effects.push({ ...e, u, v, age: 0, life: LIFE[e.type] });
     if (e.type === 'boom') { if (e.kind === 'barrel') burst(u, v, 16, ['#dc4a38', '#ffd978', '#4a2347'], 3.4, 0.13); burst(u, v, 9, ['#ffc845', '#f2643d', '#fff1e6'], 2.4, 0.12); if (!e.air) stains.push({ u, v: v + 0.45, r: e.size * 0.75, age: 0, life: 5, color: '#6b3a70' }); }
@@ -257,8 +257,8 @@
     const texts = [];
     for (const e of effects) {
       const k = e.age / e.life, { u, v } = e;
-      if (e.type === 'laser') { const [ax, ay] = P(e.from.x, e.from.y, WALL + A.HEAD.laser(0)); c.globalAlpha = 1 - k * 0.6; line(c, [[ax, ay], [u, v]], 0.15 * (1 - k * 0.5), '#1fb2cc'); line(c, [[ax, ay], [u, v]], 0.06, '#f2feff'); oval(c, u, v, 0.17 * (1 - k), 0.17 * (1 - k), '#f2feff'); }
-      else if (e.type === 'tesla') { let [ax, ay] = P(e.from.x, e.from.y, WALL + A.HEAD.tesla(0)); e.path.forEach((p, i) => { const [bx, by] = bodyAt(p); bolt(c, ax, ay, bx, by, 0.05 - Math.min(i, 5) * 0.004, 1 - k * 0.7); oval(c, bx, by, 0.2 * (1 - k), 0.2 * (1 - k), '#fdf6ff'); ax = bx; ay = by; }); }
+      if (e.type === 'laser') { const [ax, ay] = P(e.from.x, e.from.y, STAND + A.HEAD.laser(0)); c.globalAlpha = 1 - k * 0.6; line(c, [[ax, ay], [u, v]], 0.15 * (1 - k * 0.5), '#1fb2cc'); line(c, [[ax, ay], [u, v]], 0.06, '#f2feff'); oval(c, u, v, 0.17 * (1 - k), 0.17 * (1 - k), '#f2feff'); }
+      else if (e.type === 'tesla') { let [ax, ay] = P(e.from.x, e.from.y, STAND + A.HEAD.tesla(0)); e.path.forEach((p, i) => { const [bx, by] = bodyAt(p); bolt(c, ax, ay, bx, by, 0.05 - Math.min(i, 5) * 0.004, 1 - k * 0.7); oval(c, bx, by, 0.2 * (1 - k), 0.2 * (1 - k), '#fdf6ff'); ax = bx; ay = by; }); }
       else if (e.type === 'zap') {
         const [gx, gy] = [u, v + (e.air ? LIFT : 0)]; if (e.air) bolt(c, gx, gy, u, v, 0.03, 1 - k, GREEN);
         for (let i = 0; i < 4; i++) { const a = i * 1.57 + Math.random(), r = 0.3 + k * 0.35; bolt(c, u, v, u + Math.cos(a) * r, v + Math.sin(a) * r, 0.026 * (1 - k * 0.5), 1 - k * 0.7, GREEN); }
@@ -284,7 +284,7 @@
   function drawShot(c, b, t, g) {
     if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; const w = g.towers.find((o) => Math.abs(o.x - b.x) < 0.4 && Math.abs(o.y - b.y) < 0.4); b.grown = w ? grown(w) : 0; }
     // Straight up from the tower first, then over the top and down onto the path.
-    const left = Math.hypot(b.tx - b.x, b.ty - b.y), p = Math.max(b.flown || 0, Math.min(1, 1 - left / b.far)), z0 = b.air ? 0.8 : 0.3, z1 = WALL + A.HEAD.missile(b.grown) - 0.2, n = volley(b.grown), wx = b.tx - b.from[0], wy = b.ty - b.from[1], l = Math.hypot(wx, wy) || 1; b.flown = p;
+    const left = Math.hypot(b.tx - b.x, b.ty - b.y), p = Math.max(b.flown || 0, Math.min(1, 1 - left / b.far)), z0 = b.air ? 0.8 : 0.3, z1 = STAND + A.HEAD.missile(b.grown) - 0.2, n = volley(b.grown), wx = b.tx - b.from[0], wy = b.ty - b.from[1], l = Math.hypot(wx, wy) || 1; b.flown = p;
     const curve = (q, a, m, o, e) => { const r = 1 - q; return r * r * r * a + 3 * r * r * q * m + 3 * r * q * q * o + q * q * q * e; };
     for (let i = 0; i < n; i++) {
       const side = i - (n - 1) / 2, high = 1.5 + (i % 2) * 0.25, at = (q) => { const go = curve(q, 0, 0, 0.45, 1), off = side * (0.12 + 0.24 * Math.sin(q * Math.PI)) * (1 - q * 0.8); return P(b.from[0] + wx * go - (wy / l) * off, b.from[1] + wy * go + (wx / l) * off, curve(q, z1, z1 + high, z1 + high * 0.9, z0)); };
@@ -314,7 +314,7 @@
     let best = null; for (let d = 0; d <= E.pathLength; d += 0.1) { const p = E.pointAt(d), far = Math.hypot(p.x - x, p.y - y); if (!best || far < best.far) best = { dist: d, x: p.x, y: p.y, far, sx, sy }; }
     return best;
   }
-  const tile = (x, y, r) => [P(x - r, y - r, WALL), P(x + r, y - r, WALL), P(x + r, y + r, WALL), P(x - r, y + r, WALL)];
+  const tile = (x, y, r) => [P(x - r, y - r, STAND), P(x + r, y - r, STAND), P(x + r, y + r, STAND), P(x - r, y + r, STAND)];
 
   function birds(c, t) {
     if (A.world.night) return rocks(c, t);
@@ -348,8 +348,8 @@
     if (ui.selected && TD.towers[ui.selected.type].range) drawRange(c, ui.selected.x, ui.selected.y, E.stats(ui.selected.type, ui.selected.up).range, TD.towers[ui.selected.type].color);
     const ghost = ui.picked && ui.hover && ui.hover.x >= 0 && ui.hover.y >= 0 && ui.hover.x < map.cols && ui.hover.y < map.rows ? ui.hover : null, ok = ghost && E.canBuild(g, ghost.x, ghost.y);
     if (ghost && ok && TD.towers[ui.picked].range) drawRange(c, ghost.x, ghost.y, TD.towers[ui.picked].range, TD.towers[ui.picked].color);
-    if (ghost && !ok) { const z = WALL - height(ghost.x, ghost.y); c.save(); c.translate(0, z * Z); poly(c, tile(ghost.x, ghost.y, 0.46), 'rgba(214,30,70,.55)', 0); c.restore(); }
-    for (const w of g.towers) A.castShadow(c, w.x, w.y, 0.24, WALL, A.HEAD[w.type](0) * 0.85);
+    if (ghost && !ok) { const z = STAND - height(ghost.x, ghost.y); c.save(); c.translate(0, z * Z); poly(c, tile(ghost.x, ghost.y, 0.46), 'rgba(214,30,70,.55)', 0); c.restore(); }
+    for (const w of g.towers) A.castShadow(c, w.x, w.y, 0.24, STAND, A.HEAD[w.type](0) * 0.85);
     for (const e of g.enemies) { const k = TD.enemies[e.type], r = k.size * SIZE, [u, v] = P(e.x, e.y); oval(c, u + r * (k.air ? 0.1 : 0.45), v + (k.air ? 0.05 : 0.02), r * 1.1, r * 0.42, 'rgba(84,34,96,.3)', k.air ? 0 : -0.12); }
 
     // everything that stands up, from the back to the front

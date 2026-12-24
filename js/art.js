@@ -6,6 +6,7 @@
   const TAU = Math.PI * 2;
   const K = 0.52; // how much the ground is squashed by the viewing angle
   const Z = 1.15; // how tall one cell of height looks
+  const STAND = 0.52; // height of the platforms on the walls, where the towers stand
   const WALL = 0.34; // height of the walls that towers stand on, above the alley
   const P = (x, y, z = 0) => [x - y, (x + y) * K - z * Z];
 
@@ -103,6 +104,15 @@
     for (let i = 0; i < 16; i++) oval(c, rnd() * w, h * (0.62 + rnd() * 0.42), u * (0.2 + rnd() * 0.4), u * (0.012 + rnd() * 0.03), `rgba(${W.mist},${(0.16 + rnd() * 0.2) * (W.night ? 0.45 : 1)})`);
   }
 
+  // A platform standing out of the ground, for one tower: a dark foot, a bright rim, a socket and four lamps.
+  function platform(c, x, y) {
+    const [rim, foot, glow] = W.night ? [['#ffd978', '#e0a03a', '#9a6424'], ['#7a6fc0', '#4a3f8c', '#2e2566'], '#7ef0e0'] : [['#ffd978', '#efb23c', '#bd7d25'], ['#a8779f', '#7d4f80', '#552f60'], '#c8506e'];
+    castShadow(c, x, y, 0.42, WALL, 0.24); block(c, x, y, 0.45, WALL, WALL + 0.05, foot); block(c, x, y, 0.39, WALL + 0.05, STAND - 0.05, foot); block(c, x, y, 0.45, STAND - 0.05, STAND, rim);
+    const flat = (r, col) => poly(c, [P(x - r, y - r, STAND), P(x + r, y - r, STAND), P(x + r, y + r, STAND), P(x - r, y + r, STAND)], col, 0);
+    flat(0.38, foot[1]); flat(0.35, W.pale[W.night ? 2 : 0]); const [u, v] = P(x, y, STAND); oval(c, u, v, 0.33, 0.33 * K, foot[1]); oval(c, u, v + 0.012, 0.28, 0.28 * K, foot[0]);
+    for (const [a, b] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) { const [p, q] = P(x + a, y + b, STAND + 0.02); oval(c, p, q, 0.05, 0.04, glow); }
+  }
+
   // ---------------------------------------------------------------- fortress
   function fortress(c, map, pathCells) {
     const at = new Map(); // cell -> kind
@@ -149,6 +159,7 @@
         for (const m of [-0.33, 0, 0.33]) { if (r < -1) box(c, x + 0.38, y + m - 0.08, x + 0.5, y + m + 0.08, z, z + 0.13, W.pale); if (l < -1) box(c, x + m - 0.08, y + 0.38, x + m + 0.08, y + 0.5, z, z + 0.13, W.pale); }
       }
     }
+    for (const [x, y] of [...map.pads].sort((a, b) => a[0] + a[1] - b[0] - b[1])) platform(c, x, y);
     for (const [x, y, k] of map.decor) if (k !== 'pool') castShadow(c, x, y, k === 'tree' ? 0.13 : 0.26, WALL, k === 'tree' ? 0.7 : 0.85);
   }
 
@@ -338,5 +349,5 @@
     for (const [x, y, r, col] of [[0.85, 0.25, 0.5, '220,80,150'], [0.12, 0.8, 0.5, '40,130,190'], [0.45, 0.5, 0.4, '120,60,200']]) { const n = c.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * u); n.addColorStop(0, `rgba(${col},.3)`); n.addColorStop(1, `rgba(${col},0)`); c.fillStyle = n; c.fillRect(0, 0, w, h); }
     for (let i = 0; i < 260; i++) { const r = u * (0.0007 + rnd() ** 3 * 0.0022); oval(c, rnd() * w, rnd() * h, r, r, `rgba(255,250,240,${0.35 + rnd() * 0.6})`); }
   }
-  TD.art = { logo, planet, stops, space, setWorld, get world() { return W; }, TAU, K, Z, WALL, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
+  TD.art = { logo, planet, stops, space, setWorld, get world() { return W; }, TAU, K, Z, WALL, STAND, P, HEAD, INK, GOLD, poly, oval, line, sky, fortress, scenery, gate, keep, towers, keg, gear, castShadow };
 })();

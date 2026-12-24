@@ -6,14 +6,14 @@ require('../js/engine.js');
 const TD = globalThis.TD;
 const E = TD.engine;
 
-// Lays every ready barrel a little in front of the enemy that has come farthest, the way a player would.
-function layAll(g) {
+// Lays one ready barrel a little in front of the enemy that has come farthest: a player drags about one a second.
+function layOne(g) {
   const lead = Math.max(0, ...g.enemies.map((e) => e.dist));
-  for (const t of g.towers) if (t.type === 'barrel') for (let d = Math.max(2, lead + 1.2); t.stock > 0 && d < lead + 12; d += 0.5) E.layBarrel(g, t, d);
+  for (const t of g.towers) if (t.type === 'barrel') for (let d = Math.max(2, lead + 1.2); t.stock > 0 && d < lead + 12; d += 0.5) if (E.layBarrel(g, t, d)) return;
 }
 function runWave(g) {
   E.startWave(g);
-  for (let i = 0; i < 60 * 400 && g.status === 'wave'; i++) { if (i % 60 === 0) layAll(g); E.step(g, 1 / 60); g.events = []; }
+  for (let i = 0; i < 60 * 400 && g.status === 'wave'; i++) { if (i % 60 === 0) layOne(g); E.step(g, 1 / 60); g.events = []; }
   assert.notEqual(g.status, 'wave', 'a wave must end');
 }
 
@@ -33,7 +33,7 @@ function play(list, stage = 1) {
     for (;;) {
       const want = list[i % list.length];
       let ok = false;
-      if (want === 'up') {
+      if (want === 'up' || !spots.some((o) => E.canBuild(g, o.x, o.y))) { // no platform left: only upgrades
         const all = g.towers.flatMap((t) => TD.towers[t.type].tracks.map((k) => ({ t, k, cost: E.upgradeCost(t, k) })));
         const best = all.filter((o) => o.cost !== null).sort((a, b) => a.cost - b.cost)[0];
         ok = !!best && E.upgrade(g, best.t, best.k);
@@ -50,7 +50,7 @@ function play(list, stage = 1) {
   return g;
 }
 
-test('building costs money, and only on free ground', () => {
+test('building costs money, and only on a free platform', () => {
   const g = E.create();
   assert.ok(E.build(g, 'laser', 2, 1));
   assert.equal(g.money, TD.config.startMoney - 50);
@@ -59,8 +59,9 @@ test('building costs money, and only on free ground', () => {
   assert.equal(E.build(g, 'laser', 5, 2), null, 'scenery');
   assert.equal(E.build(g, 'laser', 19, 0), null, 'outside');
   assert.equal(E.build(g, 'laser', 0, 0), null, 'open sky');
+  assert.equal(E.build(g, 'laser', 1, 1), null, 'plain ground');
   g.money = 10;
-  assert.equal(E.build(g, 'laser', 7, 3), null, 'too expensive');
+  assert.equal(E.build(g, 'laser', 4, 1), null, 'too expensive');
 });
 
 test('25 upgrades for every tower, each one changes something, sell gives back 70%', () => {
@@ -104,7 +105,7 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
   for (const type of Object.keys(TD.towers)) for (const enemy of Object.keys(TD.enemies)) {
     const g = E.create();
     g.money = 1000;
-    const tower = E.build(g, type, 1, 1);
+    const tower = E.build(g, type, 2, 1);
     if (type === 'barrel') assert.ok(E.layBarrel(g, tower, 1));
     E.startWave(g);
     g.queue = [{ type: enemy, at: 0 }, { type: 'grunt', at: 999 }];
@@ -155,7 +156,7 @@ test('lightning jumps from one enemy to the next, and more with upgrades', () =>
 test('barrels: made only during a wave up to what fits, laid only on the path with room between, gone after one blast', () => {
   const g = E.create();
   g.money = 5000;
-  const t = E.build(g, 'barrel', 1, 1);
+  const t = E.build(g, 'barrel', 2, 1);
   assert.equal(t.stock, 1, 'one comes with the tower');
   for (let i = 0; i < 600; i++) E.step(g, 1 / 60);
   assert.equal(t.stock, 1, 'nothing is made between waves');
@@ -217,7 +218,7 @@ test('armor weakens the laser, a blob splits into three', () => {
   const run = (type, enemy, seconds) => {
     const g = E.create();
     g.money = 1000;
-    E.build(g, type, 1, 1);
+    E.build(g, type, 2, 1);
     E.startWave(g);
     g.queue = [{ type: enemy, at: 0 }, { type: 'grunt', at: 999 }];
     for (let i = 0; i < seconds * 60; i++) E.step(g, 1 / 60);
@@ -240,6 +241,25 @@ test('a saved game comes back exactly, and a broken note is ignored', () => {
   assert.equal(E.load({ ...E.save(g), towers: [{ type: 'laser', x: 0, y: 2, up: {}, spent: 50 }] }), null);
   E.startWave(g);
   assert.equal(E.save(g), null, 'not in mid-wave');
+});
+
+test('platforms: on every map there are enough of them, next to the path and never on it', () => {
+  for (let stage = 1; stage <= TD.stages.length; stage++) {
+    const g = E.create(stage);
+    assert.ok(TD.map.pads.length >= 10 && TD.map.pads.length <= 16, `stage ${stage}`);
+    for (const [x, y] of TD.map.pads) {
+      assert.ok(E.canBuild(g, x, y) && !E.pathCells.has(`${x},${y}`) && !E.blocked.has(`${x},${y}`));
+      assert.ok([...E.pathCells].some((c) => { const [a, b] = c.split(',').map(Number); return Math.hypot(a - x, b - y) < 1.5; }), `stage ${stage}: ${x},${y} is too far`);
+    }
+  }
+});
+
+test('a game saved before there were platforms goes on, and towers standing elsewhere give their money back', () => {
+  const g = E.create();
+  E.build(g, 'laser', 2, 1);
+  const note = E.save(g), back = E.load({ ...note, towers: [...note.towers, { ...note.towers[0], x: 1, y: 1, spent: 90 }] });
+  assert.equal(back.towers.length, 1);
+  assert.equal(back.money, g.money + 90);
 });
 
 test('with no towers the station falls', () => {

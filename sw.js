@@ -1,6 +1,6 @@
 // Lets the installed game open without internet. Online it always takes the newest files.
 const CACHE = 'mars';
-const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/config.js', 'js/maps.js', 'js/engine.js', 'js/art.js', 'js/creatures.js', 'js/render.js', 'js/sound.js', 'js/main.js', ...['laser-3', 'particle-2', 'missile-1', 'missile-hit-1', 'tesla-1', 'barrel-4', 'kill-1', 'leak-1', 'build-1', 'upgrade-1', 'boss-1', 'waveDone-1', 'won-3', 'lost-1', 'lay-1', 'made-1', 'sell-1'].map((s) => `sounds/${s}.wav`), 'fonts/heebo-hebrew-wght-normal.woff2', 'fonts/heebo-latin-wght-normal.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/config.js', 'js/maps.js', 'js/engine.js', 'js/art.js', 'js/creatures.js', 'js/cosmic.js', 'js/render.js', 'js/sound.js', 'js/main.js', ...['laser-3', 'particle-2', 'missile-1', 'missile-hit-1', 'tesla-1', 'barrel-4', 'kill-1', 'leak-1', 'build-1', 'upgrade-1', 'boss-1', 'waveDone-1', 'won-3', 'lost-1', 'lay-1', 'made-1', 'sell-1'].map((s) => `sounds/${s}.wav`), 'fonts/heebo-hebrew-wght-normal.woff2', 'fonts/heebo-latin-wght-normal.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

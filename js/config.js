@@ -1,6 +1,6 @@
 // All the numbers and words of the game. Change balance or text here, nowhere else.
 (function () {
-  const STAGE_HP = [1, 1.06, 1.07, 1.08, 1.09, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.19, 1.2, 1.21]; // robots' strength in each stage
+  const STAGE_HP = [1, 1.02, 1.04, 1.06, 1.07, 1.09, 1.1, 1.11, 1.12, 1.13, 1.15, 1.16, 1.17, 1.18]; // robots' strength in each stage
   const TD = (globalThis.TD = globalThis.TD || {});
 
   TD.config = {
@@ -77,9 +77,13 @@
     mini: { name: 'כדורונים', hp: 22, speed: 1.75, armor: 0, reward: 2, harm: 1, size: 0.18 },
     drone: { name: 'רחפנים', hp: 30, speed: 2, armor: 0, reward: 5, harm: 1, size: 0.27, air: true },
     manta: { name: 'רובוטי סילון', hp: 125, speed: 1.31, armor: 2, reward: 12, harm: 2, size: 0.42, air: true },
-    crusher: { name: 'ענק הברזל', hp: 800, speed: 0.56, armor: 8, reward: 150, harm: 10, size: 0.62, boss: true },
-    mothership: { name: 'המפעל המעופף', hp: 1200, speed: 0.5, armor: 9, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
+    crusher: { name: 'ענק הברזל', hp: 550, speed: 0.56, armor: 10, reward: 150, harm: 10, size: 0.62, boss: true },
+    mothership: { name: 'המפעל המעופף', hp: 800, speed: 0.5, armor: 11, reward: 300, harm: 20, size: 0.78, boss: true, air: true, calls: 'drone', callCount: 3, callEvery: 4 },
   };
+
+  // The dark world has beings of its own (js/cosmic.js) in the same parts, so the strength of a stage stays as it was.
+  const COSMIC = { grunt: 'לוחמי גביש', scout: 'כוכבי שביט', tank: 'גולמי מטאור', blob: 'שומרי הכוכבים', mini: 'כוכבונים', drone: 'עיני החלל', manta: 'רוחות ערפילית', crusher: 'טיטאן הגביש', mothership: 'החור השחור' };
+  TD.nameOf = (type, stage) => (TD.stages[stage - 1].world === 1 ? COSMIC[type] : TD.enemies[type].name);
 
   // [enemy, how many, seconds between them, seconds from the start of the wave]. Bosses come only in the last wave.
   TD.waves = [
@@ -107,22 +111,22 @@
 
   TD.text = {
     title: 'ZINO TD',
-    help: ['גוררים מגדל אל המפה, או בוחרים ונוגעים במקום פנוי', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל חביות נפץ גוררים חבית באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובסוף המפעל המעופף'],
+    help: ['בונים רק על הבמות: גוררים מגדל אל במה פנויה, או בוחרים ונוגעים בה', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל חביות נפץ גוררים חבית באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובאחרון שבהם הבוסים'],
     play: 'מתחילים', carryOn: (s, n) => `ממשיכים: שלב ${s}, גל ${n}`, goStage: (n) => `מתחילים את שלב ${n}`, stage: (n) => `שלב ${n}`, stages: 'בחירת שלב', world: (n) => `עולם ${n}`, progress: (n, of) => `${n} מתוך ${of} שלבים`, locked: (n) => `נפתח אחרי שלב ${n}`,
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
     sell: 'מכירה', full: 'מלא', upgrades: (n, of) => `${n} מתוך ${of} שדרוגים`,
     pause: 'עצירה', sound: (on) => (on ? 'צליל פועל' : 'צליל כבוי'), how: 'איך משחקים', tones: 'בחירת צלילים', tonesNote: 'נוגעים בצליל כדי לשמוע אותו. האחרון שנגעת בו הוא זה שיישמע במשחק.',
-    toneNames: { kill: 'רובוט מתפרק', leak: 'רובוט פגע בטירה', build: 'בניית מגדל', upgrade: 'שדרוג', boss: 'הבוס מגיע', waveDone: 'סוף גל', won: 'ניצחון', lost: 'הפסד' }, back: 'חזרה למשחק',
+    toneNames: { kill: 'אויב מתפרק', leak: 'אויב פגע בטירה', build: 'בניית מגדל', upgrade: 'שדרוג', boss: 'הבוס מגיע', waveDone: 'סוף גל', won: 'ניצחון', lost: 'הפסד' }, back: 'חזרה למשחק',
     save: 'שמירה', saved: 'המשחק נשמר', leave: 'שמירה ויציאה', quit: 'יציאה בלי שמירה', quitSure: 'לצאת בלי לשמור?', quitYes: 'כן, יוצאים', quitLost: 'המשחק הזה יימחק, ובפעם הבאה מתחילים מהתחלה.', quitBack: (n) => `המשחק יחזור לשמירה האחרונה שלך, לפני גל ${n}. מה שעשית מאז יימחק.`, midWave: (n) => `ההמשך יהיה מתחילת גל ${n}`,
     exit: 'יציאה', bye: 'להתראות!', byeNote: 'הטאבלט לא מרשה למשחק לסגור את עצמו. לחיצה על כפתור הבית תוציא אותך, ואפשר לסגור.', byeBack: 'חזרה למשחק',
     sure: 'להתחיל מחדש?', sureNote: 'המשחק הנוכחי יימחק: המגדלים, השדרוגים והמטבעות.', sureYes: 'כן, מתחילים מחדש', sureNo: 'לא, ממשיכים לשחק',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
-    won: (n) => `שלב ${n} הושלם!`, wonNote: (n) => `המפעל המעופף הושמד ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ורובוטים קצת יותר חזקים.', nextWorld: (name) => `הכוכב הראשון ניצל! הבא בתור: ${name}.`, fly: 'טסים לכוכב הבא', allDone: 'סיימת את כל השלבים. אלוף החלל!', sameStage: 'שוב השלב הזה',
-    lost: 'המבצר נפל', lostNote: (n) => `הרובוטים פרצו בגל ${n}. כדאי לשלב רשת חלקיקים עם טילים, וטסלה נגד הכבדים.`,
+    won: (n) => `שלב ${n} הושלם!`, wonNote: (boss, n) => `ניצחת את ${boss}, ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ואויבים קצת יותר חזקים.', nextWorld: (name) => `הכוכב הראשון ניצל! הבא בתור: ${name}, ושם מחכים יצורים חדשים.`, fly: 'טסים לכוכב הבא', allDone: 'סיימת את כל השלבים. אלוף החלל!', sameStage: 'שוב השלב הזה',
+    lost: 'המבצר נפל', lostNote: (n) => `האויבים פרצו בגל ${n}. כדאי לשלב רשת חלקיקים עם טילים, וטסלה נגד הכבדים.`,
     again: 'ניסיון נוסף', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
-    pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'כאן אי אפשר לבנות',
+    pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'בונים רק על במה פנויה',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,
   };
 })();

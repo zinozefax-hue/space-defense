@@ -211,10 +211,12 @@
     for (const small of all.slice(most)) { const home = big.reduce((a, b) => (far(small, b) < far(small, a) ? b : a)); (home.extra ??= []).push(...small.faces); }
     return big.map((b, id) => { const { faces, at, size } = measure([...b.faces, ...(b.extra || [])]); const t = id * 2.4, h = Math.sin(id * 1.7) * 0.4; return { id, at, size, axis: [Math.cos(t) * Math.sqrt(1 - h * h), Math.sin(t) * Math.sqrt(1 - h * h), h], faces: faces.map((q) => ({ ...q, p: q.p.map((v) => v.map((n, i) => n - at[i])) })) }; });
   }
-  const robot = (build, scrap, tall, most = 9) => { let pieces; return { goo: scrap, top: tall * UP * S, draw: (c, p, angle) => { const m = []; build(m, p); paint(c, m, facing(angle)); }, get pieces() { return (pieces ??= takeApart(build, most)); } }; }; // scrap = the colour of the small splinters
+  function shine(c, light, tall) { const y = -tall * 0.5 * UP * S, r = 1.55, g = c.createRadialGradient(0, y, 0.2, 0, y, r); g.addColorStop(0, `rgba(${light},.5)`); g.addColorStop(1, `rgba(${light},0)`); c.fillStyle = g; c.fillRect(-r, y - r, r * 2, r * 2); }
+  const robot = (build, scrap, tall, most = 9, light = '') => { let pieces; return { goo: scrap, top: tall * UP * S, draw: (c, p, angle) => { if (light) shine(c, light, tall); const m = []; build(m, p); paint(c, m, facing(angle)); }, get pieces() { return (pieces ??= takeApart(build, most)); } }; }; // scrap = the colour of the small splinters, light = the glow around it
   TD.art.creatures = {
     grunt: robot(soldier, PINK[0], 2.6), scout: robot(racer, CORAL[0], 2.25), tank: robot(heavy, PLUM[2], 2.1, 11), crusher: robot(giant, CRIM[0], 2.8, 20),
     blob: robot(carrier, CORAL[0], 2.4, 14), mini: robot(ball, ROSE[0], 1.8, 6), drone: robot(copter, CRIM[2], 1.45), manta: robot(rocketeer, ROSE[0], 2.2, 11), mothership: robot(factory, CRIM[2], 2.4, 20),
   };
+  TD.art.solids = { face, part, egg, limb, chain, disc, lift, place, creature: robot };
   TD.art.robotParts = { paint, tumbling, S, UP };
 })();
