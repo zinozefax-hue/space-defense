@@ -417,7 +417,7 @@
       if (!won) parts.push(el('h1', '', T.lost), el('p', '', T.lostNote(game.wave)), button(T.again, 'main', restart), button(T.stages, 'second', () => openSheet('intro')));
       else {
         const n = game.stage, more = n < LAST, world = more && TD.stages[n].world !== TD.stages[n - 1].world;
-        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(TD.nameOf('mothership', n), game.lives)), el('p', 'best', game.passed ? T.slipped(game.passed, more && TD.config.starBonus) : T.starBonus(TD.config.starBonus, more)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
+        parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(TD.nameOf('mothership', n), game.lives)), el('p', 'best', E.stars(game) < 3 ? T.slipped(game.passed, more && TD.config.starBonus) : T.starBonus(game.passed, TD.config.starBonus, more)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
         parts.push(world ? button(T.fly, 'main', () => { openSheet('intro'); fly(TD.stages[n].world); }) : more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('intro')), button(T.sameStage, 'second', restart));
       }
     }

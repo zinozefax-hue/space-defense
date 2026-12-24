@@ -318,7 +318,7 @@
     return Object.assign(g, { money: note.money + back, lives: note.lives, passed: note.passed ?? config.startLives - note.lives, wave: note.wave }); // older notes did not count
   }
 
-  const stars = (g) => (g.status !== 'won' ? 0 : !g.passed ? 3 : g.passed <= config.twoStars ? 2 : 1);
+  const stars = (g) => (g.status !== 'won' ? 0 : g.passed <= config.threeStars ? 3 : g.passed <= config.twoStars ? 2 : 1);
 
   TD.engine = { get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, canLay, layBarrel, stars, pointAt };
 })();

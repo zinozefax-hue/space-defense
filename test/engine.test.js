@@ -262,12 +262,12 @@ test('a game saved before there were platforms goes on, and towers standing else
   assert.equal(back.money, g.money + 90);
 });
 
-test('stars: three when nobody gets in, two for one or two, one for more; the bonus is added to the starting money', () => {
+test('stars: three when at most one gets in, two for two, one for more; the bonus is added to the starting money', () => {
   const g = E.create(2, TD.config.starBonus);
   assert.equal(g.money, E.create(2).money + 150);
   assert.equal(E.stars(g), 0, 'not won yet');
   g.status = 'won';
-  for (const [passed, stars] of [[0, 3], [1, 2], [2, 2], [3, 1], [9, 1]]) assert.equal(E.stars({ ...g, passed }), stars);
+  for (const [passed, stars] of [[0, 3], [1, 3], [2, 2], [3, 1], [9, 1]]) assert.equal(E.stars({ ...g, passed }), stars);
   const h = E.create();
   E.startWave(h);
   h.queue = [{ type: 'grunt', at: 0 }, { type: 'tank', at: 0 }, { type: 'grunt', at: 9999 }];

@@ -15,7 +15,7 @@
     // Every stage the robots are a bit tougher, and there is a little more money to begin with.
     stageHp: STAGE_HP,
     stageMoney: 10,
-    twoStars: 2, // stars: 3 when no enemy got into the castle, 2 when up to this many did, 1 for any other win
+    threeStars: 1, twoStars: 2, // stars: how many enemies may get into the castle for 3 stars and for 2; any other win is 1
     starBonus: 150, // extra money at the start of a stage, when the stage before it was won with 3 stars
   };
 
@@ -124,7 +124,7 @@
     exit: 'יציאה', bye: 'להתראות!', byeNote: 'הטאבלט לא מרשה למשחק לסגור את עצמו. לחיצה על כפתור הבית תוציא אותך, ואפשר לסגור.', byeBack: 'חזרה למשחק',
     sure: 'להתחיל מחדש?', sureNote: 'המשחק הנוכחי יימחק: המגדלים, השדרוגים והמטבעות.', sureYes: 'כן, מתחילים מחדש', sureNo: 'לא, ממשיכים לשחק',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
-    won: (n) => `שלב ${n} הושלם!`, wonNote: (boss, n) => `ניצחת את ${boss}, ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ואויבים קצת יותר חזקים.', nextWorld: (name) => `הכוכב הראשון ניצל! הבא בתור: ${name}, ושם מחכים יצורים חדשים.`, fly: 'טסים לכוכב הבא', allDone: 'סיימת את כל השלבים. אלוף החלל!', starBonus: (n, more) => `אף אויב לא עבר! 3 כוכבים${more ? ` ובונוס של ${n} מטבעות לשלב הבא` : ''}`, slipped: (n, bonus) => `${n === 1 ? 'אויב אחד עבר' : `${n} אויבים עברו`} בשער. בלי שאף אחד עובר מקבלים 3 כוכבים${bonus ? ` ובונוס של ${bonus} מטבעות` : ''}.`, bonusGiven: (n) => `בונוס 3 כוכבים: ${n} מטבעות נוספו`, sameStage: 'שוב השלב הזה',
+    won: (n) => `שלב ${n} הושלם!`, wonNote: (boss, n) => `ניצחת את ${boss}, ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ואויבים קצת יותר חזקים.', nextWorld: (name) => `הכוכב הראשון ניצל! הבא בתור: ${name}, ושם מחכים יצורים חדשים.`, fly: 'טסים לכוכב הבא', allDone: 'סיימת את כל השלבים. אלוף החלל!', starBonus: (passed, n, more) => `${passed ? 'רק אויב אחד עבר!' : 'אף אויב לא עבר!'} 3 כוכבים${more ? ` ובונוס של ${n} מטבעות לשלב הבא` : ''}`, slipped: (n, bonus) => `${n} אויבים עברו בשער. אם עובר לכל היותר אחד, מקבלים 3 כוכבים${bonus ? ` ובונוס של ${bonus} מטבעות` : ''}.`, bonusGiven: (n) => `בונוס 3 כוכבים: ${n} מטבעות נוספו`, sameStage: 'שוב השלב הזה',
     lost: 'המבצר נפל', lostNote: (n) => `האויבים פרצו בגל ${n}. כדאי לשלב רשת חשמל עם טילים, וטסלה נגד הכבדים.`,
     again: 'ניסיון נוסף', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
