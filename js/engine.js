@@ -67,7 +67,7 @@
     const cost = TD.towers[type].cost;
     if (isOver(g) || !canBuild(g, x, y) || g.money < cost) return null;
     g.money -= cost;
-    const tower = { id: g.nextId++, type, x, y, up: Object.fromEntries(TD.towers[type].tracks.map((k) => [k, 0])), wait: 0, spent: cost };
+    const tower = { id: g.nextId++, type, x, y, up: Object.fromEntries(TD.towers[type].tracks.map((k) => [k, 0])), wait: TD.towers[type].unfold || 0, spent: cost };
     if (type === 'barrel') Object.assign(tower, { stock: 1, wait: TD.towers.barrel.every }); // the first one comes with the tower
     g.towers.push(tower);
     g.events.push({ type: 'build', x, y });

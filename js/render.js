@@ -154,7 +154,7 @@
     const range = TD.engine.stats(w.type, w.up).range, old = spots.get(w); if (old && old.range === range) return old;
     const far = (p) => (p.x - w.x) ** 2 + (p.y - w.y) ** 2, list = FLOOR.filter((p) => far(p) <= range * range).sort((a, b) => far(a) - far(b)), now = { range, list }; spots.set(w, now); return now;
   }
-  function weave(c, towers) {
+  function weave(c, towers, lying = true) {
     const knots = new Map(), id = (i, j) => `${i},${j}`, sag = (i, j, k) => (((Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5) % 1) * 0.045);
     for (const w of towers) for (const p of under(w).list) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
       const i = Math.round(p.x / MESH) + a, j = Math.round(p.y / MESH) + b, r = under(w).range + 0.25;
@@ -164,6 +164,7 @@
     c.beginPath(); for (const [i, j] of knots.values()) for (const [a, b] of [[1, 0], [0, 1]]) if (knots.has(id(i + a, j + b))) { c.moveTo(...at(i, j)); c.lineTo(...at(i + a, j + b)); }
     c.lineCap = 'round'; for (const [w, col] of [[0.13, 'rgba(31,178,122,.28)'], [0.065, '#17966a'], [0.028, '#d8ffec']]) { c.lineWidth = w; c.strokeStyle = col; c.stroke(); }
     for (const [i, j] of knots.values()) if ((i + j) % 2 === 0) oval(c, ...at(i, j), 0.038, 0.03, '#effff6');
+    if (!lying) return;
     // the walls in front hide what lies behind them
     c.globalCompositeOperation = 'destination-out';
     for (let x = 0; x < map.cols; x++) for (let y = 0; y < map.rows; y++) if (height(x, y) && !map.holes.some(([a, b]) => a === x && b === y)) {
@@ -176,13 +177,34 @@
     if (NET.key !== key) { const old = pictures.get(NET.key); if (old) { used -= old.width * old.height; old.width = old.height = 0; pictures.delete(NET.key); } NET.key = key; }
     const lay = () => stamp(c, key, floor, (k) => weave(k, towers)), round = (w, r) => { const [u, v] = P(w.x, w.y); c.moveTo(u + r * Math.SQRT2, v); c.ellipse(u, v, r * Math.SQRT2, r * Math.SQRT2 * K, 0, 0, TAU); };
     let opening = false; const size = new Map();
-    for (const w of towers) { const age = (NET.ages.get(w) ?? 0) + dt; NET.ages.set(w, age); const k = Math.min(1, age / 0.7); if (k < 1) opening = true; size.set(w, (under(w).range + 0.6) * (1 - (1 - k) ** 2)); }
-    c.save(); if (opening) { c.beginPath(); for (const w of towers) round(w, size.get(w)); c.clip(); } lay(); c.restore(); // a new net spreads out from its tower
+    for (const w of towers) { const age = (NET.ages.get(w) ?? 0) + dt; NET.ages.set(w, age); const down = age >= DROP; if (!down) opening = true; size.set(w, down ? under(w).range + 0.6 : 0); }
+    c.save(); if (opening) { c.beginPath(); for (const w of towers) round(w, size.get(w)); c.clip(); } lay(); c.restore(); // a net that is still in the air does not lie here yet
     for (const w of towers) {
-      const kick = kicks.get(`${w.x},${w.y}`) ?? 9, { list } = under(w); if (!list.length) continue;
+      const kick = (kicks.get(`${w.x},${w.y}`) ?? 9) - PULSE, { list } = under(w); if (!list.length || kick < 0 || NET.ages.get(w) < DROP) continue;
       if (kick < 0.4) { c.save(); c.beginPath(); round(w, size.get(w)); c.clip(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - kick / 0.4; lay(); c.restore(); }
       for (let i = 0; i < (kick < 0.4 ? 3 : 1); i++) if (kick < 0.4 || Math.random() < 0.25) { // sparks run along the wires
         const p = list[Math.floor(Math.random() * list.length)], [u, v] = P(p.x - 0.15, p.y - 0.15); bolt(c, u, v, u + (Math.random() - 0.5) * 0.9, v + (Math.random() - 0.5) * 0.45, 0.02, 0.9, GREEN);
+      }
+    }
+  }
+  // Nets in the air. A new one shoots up from its tower as a ball of light, opens, and falls on the path.
+  // With every strike a thin sheet of light drops on the net in the same way.
+  const DROP = TD.towers.particle.unfold, PULSE = 0.17;
+  function drawFalling(c, g) {
+    for (const w of g.towers) {
+      if (w.type !== 'particle') continue;
+      const age = NET.ages.get(w) ?? 0, kick = kicks.get(`${w.x},${w.y}`) ?? 9, { range } = under(w), [u, v] = P(w.x, w.y), a = (range + 0.5) * Math.SQRT2 + 0.2, box = [u - a, v - a * K - 0.1, u + a, v + a * K + 0.1];
+      const sheet = (high, wide, alpha, sway = 0) => { c.save(); c.globalAlpha = alpha; c.translate(u, v - high); c.rotate(sway); c.scale(wide, wide); c.translate(-u, -v); stamp(c, `air${w.x},${w.y},${range}`, box, (k) => weave(k, [w], false)); c.restore(); };
+      if (age < DROP) {
+        const up = Math.min(1, age / 0.28), top = A.HEAD.particle(0) * Z + STAND * Z, peak = 3.1;
+        if (up < 1) { const h = top + (peak - top) * (1 - (1 - up) ** 2); line(c, [[u, v - top], [u, v - h]], 0.07, 'rgba(79,224,160,.7)'); oval(c, u, v - h, 0.26, 0.26, 'rgba(79,224,160,.5)'); oval(c, u, v - h, 0.15, 0.15, '#effff6'); continue; }
+        const k = Math.min(1, (age - 0.28) / (DROP - 0.28)), high = peak * (1 - k * k), wide = 0.12 + 0.88 * (1 - (1 - Math.min(1, k * 1.35)) ** 3);
+        oval(c, u, v, a * wide * 0.8, a * wide * 0.8 * K, `rgba(60,20,80,${0.03 + 0.05 * k})`);
+        sheet(high + 0.1, wide, 0.4, Math.sin(k * 9) * 0.05 * (1 - k)); sheet(high, wide, 1, Math.sin(k * 9) * 0.05 * (1 - k));
+        for (let i = 0; i < 3; i++) { const t = Math.random() * TAU, r = a * wide * 0.8; bolt(c, u, v - high, u + Math.cos(t) * r, v - high + Math.sin(t) * r * K, 0.02, 0.9, GREEN); }
+      } else {
+        if (age < DROP + 0.4) { const k = (age - DROP) / 0.4; ring(c, u, v, a * (0.75 + k * 0.35), `rgba(216,255,236,${1 - k})`, 0.12 * (1 - k)); }
+        if (kick < PULSE) { const k = kick / PULSE; c.save(); c.globalCompositeOperation = 'lighter'; sheet(1.3 * (1 - k * k), 0.86 + 0.14 * k, 0.35 + 0.4 * k); c.restore(); }
       }
     }
   }
@@ -193,6 +215,16 @@
     const d = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(3, Math.round(d / 0.28)), pts = [[ax, ay]];
     for (let i = 1; i < n; i++) { const k = i / n, off = (Math.random() - 0.5) * Math.min(0.42, d * 0.4); pts.push([ax + (bx - ax) * k - ((by - ay) / d) * off, ay + (by - ay) * k + ((bx - ax) / d) * off]); }
     pts.push([bx, by]); c.globalAlpha = alpha; line(c, pts, width * 4, col); line(c, pts, width * 1.7, '#fdf6ff'); c.globalAlpha = 1;
+  }
+
+  // One bright bolt of the tesla tower from a to b, drawn as far as `reach` (0..1). It keeps its shape for a moment, so the eye can follow it.
+  const HOP = 0.075;
+  function strike(c, ax, ay, bx, by, reach, seed, alpha, size) {
+    const d = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(3, Math.round(d / 0.26)), rnd = (i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v) - 0.5; }, pts = [[ax, ay]];
+    for (let i = 1; i <= n && i / n <= reach + 1e-6; i++) { const k = i / n, off = i === n ? 0 : rnd(i) * Math.min(0.5, d * 0.45); pts.push([ax + (bx - ax) * k - ((by - ay) / d) * off, ay + (by - ay) * k + ((bx - ax) / d) * off]); }
+    if (pts.length < 2) pts.push([ax + (bx - ax) * reach, ay + (by - ay) * reach]);
+    for (const [w, col, a] of [[0.34, '#7a3ff0', 0.3], [0.17, '#5a22d0', 0.9], [0.105, '#c9a8ff', 1], [0.05, '#ffffff', 1]]) { c.globalAlpha = alpha * a; line(c, pts, w * size, col); }
+    c.globalAlpha = 1;
   }
 
   // ---- short-lived things, all in flat shapes
@@ -242,7 +274,7 @@
     const kind = e.enemy && TD.enemies[e.enemy], onWall = ['build', 'upgrade', 'sell', 'made'].includes(e.type);
     let [u, v] = onWall ? P(e.x, e.y, STAND) : bodyAt({ ...e, air: e.air || (kind && kind.air) });
     if (e.type === 'upgrade') effects = effects.filter((o) => o.type !== 'upgrade' || o.u !== u || o.v !== v);
-    effects.push({ ...e, u, v, age: 0, life: LIFE[e.type] });
+    effects.push({ ...e, u, v, age: 0, life: e.type === 'tesla' ? 0.42 + e.path.length * HOP : LIFE[e.type] });
     if (e.type === 'boom') { if (e.kind === 'barrel') burst(u, v, 16, ['#dc4a38', '#ffd978', '#4a2347'], 3.4, 0.13); burst(u, v, 9, ['#ffc845', '#f2643d', '#fff1e6'], 2.4, 0.12); if (!e.air) stains.push({ u, v: v + 0.45, r: e.size * 0.75, age: 0, life: 5, color: '#6b3a70' }); }
     if (e.type === 'kill') {
       const r = kind.size * SIZE, scrap = A.creatures[e.enemy], all = scrap.pieces;
@@ -258,7 +290,22 @@
     for (const e of effects) {
       const k = e.age / e.life, { u, v } = e;
       if (e.type === 'laser') { const [ax, ay] = P(e.from.x, e.from.y, STAND + A.HEAD.laser(0)); c.globalAlpha = 1 - k * 0.6; line(c, [[ax, ay], [u, v]], 0.15 * (1 - k * 0.5), '#1fb2cc'); line(c, [[ax, ay], [u, v]], 0.06, '#f2feff'); oval(c, u, v, 0.17 * (1 - k), 0.17 * (1 - k), '#f2feff'); }
-      else if (e.type === 'tesla') { let [ax, ay] = P(e.from.x, e.from.y, STAND + A.HEAD.tesla(0)); e.path.forEach((p, i) => { const [bx, by] = bodyAt(p); bolt(c, ax, ay, bx, by, 0.05 - Math.min(i, 5) * 0.004, 1 - k * 0.7); oval(c, bx, by, 0.2 * (1 - k), 0.2 * (1 - k), '#fdf6ff'); ax = bx; ay = by; }); }
+      else if (e.type === 'tesla') { // the lightning runs from one enemy to the next, one jump after the other
+        let [ax, ay] = P(e.from.x, e.from.y, STAND + A.HEAD.tesla(0));
+        e.path.forEach((p, i) => {
+          const [bx, by] = bodyAt(p), age = e.age - i * HOP, fade = Math.min(1, Math.max(0, (e.life - e.age) / 0.22));
+          if (age > 0) {
+            strike(c, ax, ay, bx, by, Math.min(1, age / HOP), Math.floor(e.age * 16) + i * 31 + e.from.x * 7, fade, i ? 1 : 1.25);
+            const hit = age - HOP;
+            if (hit > 0) {
+              const r = 0.34 * Math.max(0, 1 - hit / 0.3); c.globalAlpha = fade;
+              oval(c, bx, by, 0.2 + r, 0.2 + r, 'rgba(157,112,255,.45)'); oval(c, bx, by, 0.1 + r * 0.6, 0.1 + r * 0.6, '#ffffff');
+              if (hit < 0.3) { ring(c, bx, by + 0.12, 0.3 + hit * 1.6, '#e9dcff', 0.09 * (1 - hit / 0.3)); for (let q = 0; q < 4; q++) { const a = q * 1.57 + i + Math.floor(e.age * 16); strike(c, bx, by, bx + Math.cos(a) * 0.5, by + Math.sin(a) * 0.38, 1, q + Math.floor(e.age * 16), 1 - hit / 0.3, 0.45); } }
+            }
+          }
+          ax = bx; ay = by;
+        });
+      }
       else if (e.type === 'zap') {
         const [gx, gy] = [u, v + (e.air ? LIFT : 0)]; if (e.air) bolt(c, gx, gy, u, v, 0.03, 1 - k, GREEN);
         for (let i = 0; i < 4; i++) { const a = i * 1.57 + Math.random(), r = 0.3 + k * 0.35; bolt(c, u, v, u + Math.cos(a) * r, v + Math.sin(a) * r, 0.026 * (1 - k * 0.5), 1 - k * 0.7, GREEN); }
@@ -372,6 +419,7 @@
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
     movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
+    drawFalling(c, g);
     drawTrails(c, g, dt); for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }

@@ -14,7 +14,7 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - **The look** (he sent pictures): seen from above at an angle, flat pastel shapes without outlines, pale stone fortress
   with pointed roofs, tall pillars melting into pink mist, long shadows, pink/crimson/plum robots (every enemy is a robot, flying ones too; no animals or aliens). It floats in space
   (planet, stars). The path is long and winds around and into the fortress like a compound.
-- Towers: laser, particles (an electric net that lies on the path itself, in the shape of the path, and stays there; its pulses strike everyone on it. He did not want a spider web or a rolling ball; before that it was a freeze tower and a cannon with a stream), missiles, tesla coil (instead of the old plasma).
+- Towers: laser, "רשת חשמל" (the electric net; `particle` in the code, once called particles. Dad: a new net opens in the air above and falls on the path, and with every strike a sheet of light drops on it; an electric net that lies on the path itself, in the shape of the path, and stays there; its pulses strike everyone on it. He did not want a spider web or a rolling ball; before that it was a freeze tower and a cannon with a stream), missiles, tesla coil (instead of the old plasma).
 - **Lots of tower upgrades** (now 5 tracks of 5 levels per tower).
 
 - **It is an app for tablets and phones** (`manifest.webmanifest`, `sw.js`, `icons/`). Installing it needs a web
@@ -44,3 +44,4 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - Bosses come only in the last wave (Dad; a test guards this), and the way there is not too hard. The bosses are armored, so one kind of tower alone loses.
 - **Towers stand only on platforms** (Dad: free building was too easy). Every map has 11 to 15, marked `o` in `maps.js`, next to the path; they stick out of the ground, and nothing tall stands right in front of one. A tap beside a platform counts as a tap on it.
 - **Each world has enemies of its own** (Dad). World 2: deep-space beings of crystal, stone, fire and light (crystal warriors, comets, meteor golems, star keepers with three little stars, watchers, nebula wraiths, a crystal titan and a black hole). They have the numbers of the robots they stand in for; names in `COSMIC` in `config.js`.
+- The tesla lightning (Dad) must be easy to see and visibly pass from one enemy to the next: thick bright bolts, one jump after the other (`strike` and `HOP` in `render.js`).

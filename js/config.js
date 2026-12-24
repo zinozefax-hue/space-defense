@@ -25,8 +25,8 @@
       tracks: ['power', 'rate', 'range', 'split', 'burn'],
     },
     particle: {
-      name: 'חלקיקים', about: 'רשת חשמל על השביל', color: '#2a9464', cost: 75,
-      damage: 9, rate: 1.1, range: 2.4,
+      name: 'רשת חשמל', about: 'רשת חשמל על השביל', color: '#2a9464', cost: 75,
+      damage: 9, rate: 1.1, range: 2.4, unfold: 1.1, // seconds from building until the net has opened in the air and fallen on the path
       tracks: ['power', 'rate', 'range', 'beam', 'weaken'],
     },
     missile: {
@@ -123,7 +123,7 @@
     sure: 'להתחיל מחדש?', sureNote: 'המשחק הנוכחי יימחק: המגדלים, השדרוגים והמטבעות.', sureYes: 'כן, מתחילים מחדש', sureNo: 'לא, ממשיכים לשחק',
     paused: 'המשחק בעצירה', resume: 'ממשיכים', restart: 'מתחילים מחדש',
     won: (n) => `שלב ${n} הושלם!`, wonNote: (boss, n) => `ניצחת את ${boss}, ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ואויבים קצת יותר חזקים.', nextWorld: (name) => `הכוכב הראשון ניצל! הבא בתור: ${name}, ושם מחכים יצורים חדשים.`, fly: 'טסים לכוכב הבא', allDone: 'סיימת את כל השלבים. אלוף החלל!', sameStage: 'שוב השלב הזה',
-    lost: 'המבצר נפל', lostNote: (n) => `האויבים פרצו בגל ${n}. כדאי לשלב רשת חלקיקים עם טילים, וטסלה נגד הכבדים.`,
+    lost: 'המבצר נפל', lostNote: (n) => `האויבים פרצו בגל ${n}. כדאי לשלב רשת חשמל עם טילים, וטסלה נגד הכבדים.`,
     again: 'ניסיון נוסף', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'בונים רק על במה פנויה',
