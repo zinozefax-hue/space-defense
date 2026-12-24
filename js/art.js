@@ -109,7 +109,7 @@
     const [rim, foot, glow] = W.night ? [['#ffd978', '#e0a03a', '#9a6424'], ['#7a6fc0', '#4a3f8c', '#2e2566'], '#7ef0e0'] : [['#ffd978', '#efb23c', '#bd7d25'], ['#a8779f', '#7d4f80', '#552f60'], '#c8506e'];
     castShadow(c, x, y, 0.42, WALL, 0.24); block(c, x, y, 0.45, WALL, WALL + 0.05, foot); block(c, x, y, 0.39, WALL + 0.05, STAND - 0.05, foot); block(c, x, y, 0.45, STAND - 0.05, STAND, rim);
     const flat = (r, col) => poly(c, [P(x - r, y - r, STAND), P(x + r, y - r, STAND), P(x + r, y + r, STAND), P(x - r, y + r, STAND)], col, 0);
-    flat(0.38, foot[1]); flat(0.35, W.pale[W.night ? 2 : 0]); const [u, v] = P(x, y, STAND); oval(c, u, v, 0.33, 0.33 * K, foot[1]); oval(c, u, v + 0.012, 0.28, 0.28 * K, foot[0]);
+    flat(0.38, foot[1]); flat(0.35, W.night ? '#5fc3dc' : W.pale[0]); const [u, v] = P(x, y, STAND); oval(c, u, v, 0.33, 0.33 * K, foot[1]); oval(c, u, v + 0.012, 0.28, 0.28 * K, foot[0]);
     for (const [a, b] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) { const [p, q] = P(x + a, y + b, STAND + 0.02); oval(c, p, q, 0.05, 0.04, glow); }
   }
 
