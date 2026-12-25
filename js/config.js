@@ -50,7 +50,7 @@
     // One big missile at a time. It flies in a high arc to the thickest crowd, follows it, and blows up wide.
     guided: {
       name: 'טיל מונחה', about: 'טיל ענק למקבץ אויבים', color: '#3b67cf', cost: 300, world: 1, // from the second world on
-      damage: 170, rate: 0.17, range: 5, splash: 1.7, flight: 1.6, // flight = seconds in the air
+      damage: 170, rate: 0.17, range: 5, splash: 1.7, flight: 2.4, // flight = seconds in the air
       tracks: ['power', 'rate', 'range', 'wide', 'twin'],
     },
   };

@@ -232,7 +232,7 @@
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
   const LIFE = { laser: 0.11, zap: 0.26, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, leak: 0.7 };
-  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; trails = []; }
+  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; trails = []; smoke = []; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
   const PARTS = A.robotParts, health = new WeakMap(), MOST = 120;
@@ -330,11 +330,11 @@
   // The smoke a missile leaves shows the whole way it came, and fades after it lands.
   let trails = [];
   function drawTrails(c, g, dt) {
-    for (const r of trails) { if (!g.shots.includes(r.shot)) r.age += dt; const a = 1 - r.age / 0.6; if (a <= 0) continue; for (const [w, col] of [[0.15 * (r.wide || 1), `rgba(255,247,240,${0.42 * a})`], [0.05 * (r.wide || 1), `rgba(255,200,69,${0.8 * a})`]]) line(c, r.points, w, col); }
+    for (const r of trails) { if (!g.shots.includes(r.shot)) r.age += dt; const a = 1 - r.age / 0.6; if (a <= 0) continue; for (const [w, col] of [[0.15, `rgba(255,247,240,${0.42 * a})`], [0.05, `rgba(255,200,69,${0.8 * a})`]]) line(c, r.points, w, col); }
     trails = trails.filter((r) => r.age < 0.6);
   }
   function drawShot(c, b, t, g) {
-    if (b.kind === 'guided') return drawGuided(c, b);
+    if (b.kind === 'guided') return drawGuided(c, b, t);
     if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; const w = g.towers.find((o) => Math.abs(o.x - b.x) < 0.4 && Math.abs(o.y - b.y) < 0.4); b.grown = w ? grown(w) : 0; }
     // Straight up from the tower first, then over the top and down onto the path.
     const left = Math.hypot(b.tx - b.x, b.ty - b.y), p = Math.max(b.flown || 0, Math.min(1, 1 - left / b.far)), z0 = b.air ? 0.8 : 0.3, z1 = STAND + A.HEAD.missile(b.grown) - 0.2, n = volley(b.grown), wx = b.tx - b.from[0], wy = b.ty - b.from[1], l = Math.hypot(wx, wy) || 1; b.flown = p;
@@ -361,19 +361,52 @@
       c.globalAlpha = 1;
     }
   }
-  function drawGuided(c, b) {
-    const [fx, fy] = b.from, z1 = STAND + 0.6, top = 3.4 + Math.hypot(b.tx - fx, b.ty - fy) * 0.16;
-    // Toward a place straight below or above on the screen it swings out to the side, so the arc is always seen as an arc.
-    const across = b.tx - fx - (b.ty - fy), bow = (b.bow ??= Math.max(0, 1.5 - Math.abs(across) * 0.45) * (across < 0 ? -1 : 1));
-    const at = (q) => { const go = q ** 1.35, [x, y] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go, z1 * (1 - q) + 4 * top * q * (1 - q)); return [x + bow * Math.sin(Math.PI * q ** 1.2), y]; };
-    const q = Math.min(1, b.age / b.flight), [u, v] = at(q), near = Math.min(q, 0.97), [u1, v1] = at(near), [u2, v2] = at(near + 0.03), go = q ** 1.35, [su, sv] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go);
-    oval(c, su, sv, 0.34, 0.13, 'rgba(84,34,96,.3)');
-    if (!b.trail) trails.push((b.trail = { shot: b, age: 0, points: [at(0)], wide: 1.9 }));
-    const way = b.trail.points, last = way[way.length - 1]; if (Math.hypot(u - last[0], v - last[1]) > 0.1) way.push([u, v]);
-    c.save(); c.translate(u, v); c.rotate(Math.atan2(v2 - v1, u2 - u1)); c.scale(1.75, 1.75);
-    const fire = 0.3 + Math.random() * 0.14; poly(c, [[-0.26, -0.075], [-0.26 - fire, 0], [-0.26, 0.075]], '#f2643d', 0); poly(c, [[-0.26, -0.045], [-0.26 - fire * 0.6, 0], [-0.26, 0.045]], '#ffe08a', 0);
-    poly(c, [[-0.28, -0.19], [-0.08, -0.06], [-0.08, 0.06], [-0.28, 0.19], [-0.23, 0]], '#2c4ba6', 0); c.fillStyle = '#fffaf4'; c.fillRect(-0.26, -0.085, 0.42, 0.17); c.fillStyle = '#d9b9c6'; c.fillRect(-0.26, 0.02, 0.42, 0.065); c.fillStyle = '#ffcf5c'; c.fillRect(-0.02, -0.085, 0.06, 0.17);
-    poly(c, [[0.16, -0.085], [0.27, -0.05], [0.38, 0], [0.27, 0.05], [0.16, 0.085]], '#4f7fe6', 0); poly(c, [[0.16, 0.02], [0.38, 0], [0.27, 0.05], [0.16, 0.085]], '#2c4ba6', 0);
+  // Its way, on the screen: slowly up from the silo, one whole loop high in the air, over the top, and a dive onto the crowd.
+  const UP = 0.36, ROUND = 0.8, LOOP = 0.78; // when the loop begins and ends (0..1), and its radius
+  function plan(b) {
+    const [sx, sy] = P(...b.from, STAND + 0.6), [ex, ey] = P(b.tx, b.ty), s = ex < sx ? -1 : 1;
+    const roof = -view.y / view.hw + LOOP + 0.45; // stays in sight when there is room for it
+    const cy = Math.min(Math.max(Math.min(sy - 4.5, ey - 3.4), roof), sy - 2.6, ey - 1.8);
+    return { sx, sy, s, cy, drift: Math.max(-1.6, Math.min(1.6, (ex - sx - s * 2 * LOOP) * 0.45)) };
+  }
+  function wayOf(b, q) {
+    const { sx, sy, s, cy, drift } = b.plan;
+    if (q < UP) return [sx, sy + (cy - sy) * (q / UP) ** 1.8];
+    if (q < ROUND) { const k = (q - UP) / (ROUND - UP), a = k * 3 * Math.PI; return [sx + s * LOOP * (1 - Math.cos(a)) + drift * k * k * (3 - 2 * k), cy - LOOP * Math.sin(a)]; }
+    const k = ((q - ROUND) / (1 - ROUND)) ** 1.15, r = 1 - k, x = sx + s * 2 * LOOP + drift, [ex, ey] = P(b.tx, b.ty, 0.2);
+    return [r * r * x + 2 * r * k * x + k * k * ex, r * r * cy + 2 * r * k * (cy + (ey - cy) * 0.5) + k * k * ey];
+  }
+  let smoke = []; // clouds that swell and thin out
+  const cloud = (u, v, size, life) => { if (smoke.length < 420) smoke.push({ u, v, size, life, age: 0, du: (Math.random() - 0.5) * 0.25, dv: (Math.random() - 0.5) * 0.2 }); };
+  function drawSmoke(c, dt) {
+    for (const p of smoke) {
+      p.age += dt; p.u += p.du * dt; p.v += p.dv * dt; const k = p.age / p.life; if (k >= 1) continue;
+      const r = p.size * (0.55 + 1.1 * Math.sqrt(k)); c.globalAlpha = 0.62 * (1 - k); oval(c, p.u + r * 0.12, p.v + r * 0.14, r, r * 0.92, '#b9a9c6'); oval(c, p.u - r * 0.08, p.v - r * 0.1, r * 0.86, r * 0.78, k < 0.12 ? '#ffd9a0' : '#fbf4f8');
+    }
+    c.globalAlpha = 1; smoke = smoke.filter((p) => p.age < p.life);
+  }
+  function drawGuided(c, b, t) {
+    if (!b.plan) { b.plan = plan(b); b.trail = [b.plan.sx, b.plan.sy]; for (let i = 0; i < 12; i++) cloud(b.plan.sx + (Math.random() - 0.5) * 0.9, b.plan.sy + 0.05 + Math.random() * 0.25, 0.2 + Math.random() * 0.16, 1.2 + Math.random() * 0.6); }
+    const q = Math.min(1, b.age / b.flight), [u, v] = wayOf(b, q), [u1, v1] = wayOf(b, Math.max(0, q - 0.006)), [u2, v2] = wayOf(b, Math.min(1, q + 0.006)), turn = q < 0.01 ? -Math.PI / 2 : Math.atan2(v2 - v1, u2 - u1);
+    const [fx, fy] = b.from, go = q * q, [su, sv] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go); oval(c, su, sv, 0.34, 0.13, 'rgba(84,34,96,.3)');
+    // smoke all along the way since the last picture, let out at the tail
+    const tail = 0.62, tu = u - Math.cos(turn) * tail, tv = v - Math.sin(turn) * tail, [lu, lv] = b.trail, d = Math.hypot(tu - lu, tv - lv), n = Math.floor(d / 0.11);
+    for (let i = 1; i <= Math.min(n, 30); i++) cloud(lu + ((tu - lu) * i) / n, lv + ((tv - lv) * i) / n, 0.13 + Math.random() * 0.05, 0.85 + Math.random() * 0.35);
+    if (n) b.trail = [tu, tv];
+    c.save(); c.translate(u, v); c.rotate(turn); c.scale(1.7, 1.7);
+    // the engine
+    const fire = 0.34 + Math.random() * 0.16; c.save(); c.globalCompositeOperation = 'lighter'; oval(c, -0.42, 0, 0.26, 0.15, 'rgba(255,140,60,.35)'); c.restore();
+    for (const [w, l, col] of [[0.075, 1, '#f2643d'], [0.055, 0.72, '#ffb545'], [0.03, 0.42, '#fffbe8']]) { c.beginPath(); c.moveTo(-0.34, -w); c.quadraticCurveTo(-0.34 - fire * l * 0.5, -w * 1.15, -0.34 - fire * l, 0); c.quadraticCurveTo(-0.34 - fire * l * 0.5, w * 1.15, -0.34, w); c.closePath(); c.fillStyle = col; c.fill(); }
+    // it rolls around itself: the four fins and the little wings come and go
+    const roll = t * 5, fin = (x, long, wide, back) => { for (let i = 0; i < 4; i++) { const a = roll + i * 1.571, y = Math.sin(a), near = Math.cos(a); if (back !== near < 0) continue; poly(c, [[x, y * 0.06], [x + long, y * 0.06], [x + long * 0.35, y * wide], [x - long * 0.12, y * wide]], y < 0 ? '#5f8df0' : '#2c4ba6', 0.008); } };
+    fin(-0.33, 0.2, 0.2, true); fin(0.1, 0.1, 0.13, true);
+    poly(c, [[-0.32, -0.05], [-0.37, -0.068], [-0.37, 0.068], [-0.32, 0.05]], '#3b2a4d', 0);
+    const skin = (x0, x1, cols) => cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(x0, -0.075 + i * 0.0375, x1 - x0, 0.0385); });
+    skin(-0.33, 0.24, ['#f3eaf2', '#ffffff', '#e2d3e0', '#b39db8']); skin(-0.2, -0.15, ['#5f8df0', '#7ba3f7', '#4070dc', '#2c4ba6']); skin(0.02, 0.045, ['#ffd978', '#ffe9a8', '#efb23c', '#bd7d25']); skin(0.2, 0.24, ['#7d6a8c', '#9a88a8', '#5e4a70', '#3b2a4d']);
+    c.fillStyle = 'rgba(74,35,71,.35)'; for (const x of [-0.08, 0.13]) c.fillRect(x, -0.075, 0.009, 0.15);
+    const nose = (top, low, col) => { c.beginPath(); c.moveTo(0.24, top); c.quadraticCurveTo(0.4, top, 0.5, 0); c.quadraticCurveTo(0.4, low, 0.24, low); c.closePath(); c.fillStyle = col; c.fill(); };
+    nose(-0.075, 0.075, '#4f7fe6'); nose(0.012, 0.075, '#2c4ba6'); oval(c, 0.31, -0.036, 0.05, 0.012, '#b9d0ff', 0.12); oval(c, 0.49, 0, 0.018, 0.018, '#ff7a5c');
+    fin(-0.33, 0.2, 0.2, false); fin(0.1, 0.1, 0.13, false);
     c.restore();
   }
   // A flash, a ball of fire that rises and turns to smoke, and a wave that runs over the ground
@@ -460,7 +493,7 @@
     movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
     drawFalling(c, g);
-    drawTrails(c, g, dt); for (const b of g.shots) drawShot(c, b, t, g);
+    drawTrails(c, g, dt); drawSmoke(c, dt); for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }
 
