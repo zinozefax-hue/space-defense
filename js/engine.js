@@ -49,8 +49,8 @@
     const t = TD.towers[type];
     const at = (track) => (t.tracks.includes(track) ? TD.tracks[track].at[up[track] || 0] : 0);
     return {
-      damage: t.damage * at('power'), rate: (t.rate || 0) * at('rate'), range: (t.range || 0) * at('range'),
-      charge: at('beam'), splash: (t.splash || 0) + at('blast'),
+      damage: t.damage * at('power'), rate: (t.rate || 0) * at('rate'), range: (t.range || 0) * (at('range') || 1),
+      charge: at('beam'), splash: (t.splash || 0) + at('blast') + at('wide'),
       split: at('split'), burn: at('burn'), weaken: at('weaken'), twin: at('twin'), jumps: (t.jumps || 0) + at('chain'), giant: at('giant'),
       every: t.every ? t.every / at('make') : 0, store: (t.store || 0) + at('store'), fire: at('fire'),
     };
@@ -64,14 +64,17 @@
     return pads.has(`${x},${y}`) && !towerAt(g, x, y);
   }
 
+  // Some towers join only in a later world.
+  const offered = (type, stage) => TD.stages[stage - 1].world >= (TD.towers[type].world || 0);
+
   function build(g, type, x, y) {
     const cost = TD.towers[type].cost;
-    if (isOver(g) || !canBuild(g, x, y) || g.money < cost) return null;
+    if (isOver(g) || !offered(type, g.stage) || !canBuild(g, x, y) || g.money < cost) return null;
     g.money -= cost;
     const tower = { id: g.nextId++, type, x, y, up: Object.fromEntries(TD.towers[type].tracks.map((k) => [k, 0])), wait: TD.towers[type].unfold || 0, spent: cost };
-    if (type === 'barrel') Object.assign(tower, { stock: 1, wait: TD.towers.barrel.every }); // the first one comes with the tower
     g.towers.push(tower);
     g.events.push({ type: 'build', x, y });
+    if (type === 'barrel') { layBarrel(g, tower); tower.wait = TD.towers.barrel.every; } // the first one comes with the tower
     return tower;
   }
 
@@ -143,7 +146,8 @@
     const s = stats(t.type, t.up);
     const inRange = g.enemies.filter((e) => e.hp > 0 && near(e, t, s.range));
     if (!inRange.length) return false;
-    {
+    if (t.type === 'guided') launch(g, t, s, inRange);
+    else {
       // Tesla picks the toughest enemy, the others pick whoever is closest to the station.
       const better = t.type === 'tesla' ? (a, b) => b.hp - a.hp || b.dist - a.dist : (a, b) => b.dist - a.dist;
       const target = inRange.sort(better)[0];
@@ -190,27 +194,64 @@
     g.shots.push({ ...shot, speed: TD.towers[t.type].speed, splash: s.splash, air: !!TD.enemies[target.type].air });
   }
 
-  // ---- explosive barrels: made by their tower, laid on the path by hand, set off by whoever comes near
+  // ---- the guided missile: up in a high arc, and down on the thickest crowd it can reach
+  // The enemy with the most others around it; `not` = a place that already has a missile on its way.
+  function crowd(g, list, r, not) {
+    const free = not ? list.filter((e) => !near(e, not, r)) : list;
+    const worth = new Map(free.map((e) => [e, g.enemies.reduce((sum, o) => sum + (o.hp > 0 && near(o, e, r) ? 1 + Math.min(1, o.hp / 400) : 0), 0)]));
+    return free.sort((a, b) => worth.get(b) - worth.get(a) || b.dist - a.dist)[0];
+  }
+  function launch(g, t, s, inRange) {
+    const go = (target, damage) => g.shots.push({ kind: 'guided', from: [t.x, t.y], x: t.x, y: t.y, target, tx: target.x, ty: target.y, damage, splash: s.splash, age: 0, flight: TD.towers.guided.flight });
+    const first = crowd(g, inRange, s.splash);
+    go(first, s.damage);
+    if (s.twin) go(crowd(g, inRange, s.splash, first) || first, s.damage * s.twin);
+    g.events.push({ type: 'guided', x: t.x, y: t.y });
+  }
+  function steer(g, m, dt) {
+    if (m.target.hp <= 0 || m.target.gone) m.target = crowd(g, g.enemies.filter((e) => e.hp > 0 && !e.gone && near(e, { x: m.tx, y: m.ty }, 3)), m.splash) || m.target; // the one it followed is gone: on to the next
+    const alive = m.target.hp > 0 && !m.target.gone, dx = m.target.x - m.tx, dy = m.target.y - m.ty, k = Math.min(1, (6 * dt) / (Math.hypot(dx, dy) || 1));
+    if (alive) { m.tx += dx * k; m.ty += dy * k; }
+    m.age += dt;
+    if (m.age < m.flight) return;
+    m.done = true;
+    for (const e of g.enemies.filter((o) => near(o, { x: m.tx, y: m.ty }, m.splash))) hit(g, e, m.damage);
+    g.events.push({ type: 'boom', kind: 'guided', x: m.tx, y: m.ty, size: m.splash, air: false });
+  }
+
+  // ---- explosive barrels: their tower throws them on the path around it, and whoever comes near sets them off
   const ROOM = 0.45; // least distance between two barrels
+  const TOSS = 0.7; // seconds a barrel is in the air
   function canLay(g, dist) { return dist >= 0.5 && dist <= pathLength - 0.5 && !g.barrels.some((b) => Math.abs(b.dist - dist) < ROOM); }
-  function layBarrel(g, t, dist) {
-    if (isOver(g) || t.type !== 'barrel' || !g.towers.includes(t) || !(t.stock > 0) || !canLay(g, dist)) return false;
-    const s = stats(t.type, t.up), { x, y } = pointAt(dist);
-    t.stock--;
-    g.barrels.push({ dist, x, y, age: 0, damage: s.damage, splash: s.splash, fire: s.fire });
-    g.events.push({ type: 'lay', x, y });
+  const barrelsOf = (g, t) => g.barrels.filter((b) => b.from === `${t.x},${t.y}`).length;
+  // The first lands close to the tower. Each one after it goes where there is the most room, so they spread over the whole reach.
+  function spotFor(g, t, range) {
+    let best = null;
+    for (let dist = 0.5; dist <= pathLength - 0.5; dist += 0.25) {
+      const p = pointAt(dist);
+      if (!near(p, t, range) || !canLay(g, dist)) continue;
+      const room = Math.min(9, ...g.barrels.map((b) => Math.abs(b.dist - dist))), score = room - Math.hypot(p.x - t.x, p.y - t.y) * 0.1;
+      if (!best || score > best.score) best = { dist, score, x: p.x, y: p.y };
+    }
+    return best;
+  }
+  function layBarrel(g, t) {
+    const s = stats(t.type, t.up), spot = barrelsOf(g, t) < s.store && spotFor(g, t, s.range);
+    if (!spot) return false;
+    g.barrels.push({ dist: spot.dist, x: spot.x, y: spot.y, from: `${t.x},${t.y}`, age: 0, damage: s.damage, splash: s.splash, fire: s.fire });
+    g.events.push({ type: 'lay', x: t.x, y: t.y });
     return true;
   }
+  // With enough of them on the path the next one waits, and flies as soon as one goes off.
   function makeBarrels(g, t) {
-    const s = stats(t.type, t.up);
-    t.wait = Math.min(t.wait, s.every);
-    if (t.stock >= s.store) t.wait = s.every;
-    else if (t.wait === 0) { t.stock++; t.wait = s.every; g.events.push({ type: 'made', x: t.x, y: t.y }); }
+    const { every } = stats(t.type, t.up);
+    t.wait = Math.min(t.wait, every);
+    if (t.wait === 0 && layBarrel(g, t)) t.wait = every;
   }
   function watchBarrels(g, dt) {
     for (const b of g.barrels) {
       b.age += dt;
-      if (b.age < 0.25 || !g.enemies.some((e) => e.hp > 0 && Math.abs(e.dist - b.dist) < 0.3)) continue;
+      if (b.age < TOSS || !g.enemies.some((e) => e.hp > 0 && Math.abs(e.dist - b.dist) < 0.3)) continue;
       b.done = true;
       for (const e of g.enemies.filter((o) => o.hp > 0 && near(o, b, b.splash))) {
         if (b.fire > 0 && b.fire >= e.burn) { e.burn = b.fire; e.burnLeft = 3; }
@@ -223,6 +264,7 @@
 
   function moveShots(g, dt) {
     for (const s of [...g.shots]) {
+      if (s.kind === 'guided') { steer(g, s, dt); continue; }
       if (s.target.hp > 0 && !s.target.gone) { s.tx = s.target.x; s.ty = s.target.y; }
       const dx = s.tx - s.x;
       const dy = s.ty - s.y;
@@ -302,7 +344,7 @@
   // Between waves the whole game fits in a small note, so closing the app loses nothing.
   function save(g) {
     if (g.status !== 'ready') return null;
-    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, passed: g.passed, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent, stock }) => ({ type, x, y, up: { ...up }, spent, ...(type === 'barrel' && { stock }) })), barrels: g.barrels.map(({ dist, damage, splash, fire }) => ({ dist, damage, splash, fire })) };
+    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, passed: g.passed, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent }) => ({ type, x, y, up: { ...up }, spent })), barrels: g.barrels.map(({ dist, from, damage, splash, fire }) => ({ dist, from, damage, splash, fire })) };
   }
   function load(note) {
     const stage = (note && note.stage) || 1; // notes from before there were stages belong to the first
@@ -312,7 +354,7 @@
     for (const t of note.towers) {
       if (!TD.towers[t.type] || pathCells.has(`${t.x},${t.y}`) || blocked.has(`${t.x},${t.y}`) || towerAt(g, t.x, t.y)) return null;
       if (!canBuild(g, t.x, t.y)) { back += t.spent; continue; } // built before there were platforms: its whole price comes back
-      g.towers.push({ ...t, up: { ...t.up }, id: g.nextId++, wait: 0 });
+      g.towers.push({ type: t.type, x: t.x, y: t.y, spent: t.spent, up: { ...t.up }, id: g.nextId++, wait: 0 });
     }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
     return Object.assign(g, { money: note.money + back, lives: note.lives, passed: note.passed ?? config.startLives - note.lives, wave: note.wave }); // older notes did not count
@@ -320,5 +362,5 @@
 
   const stars = (g) => (g.status !== 'won' ? 0 : g.passed <= config.threeStars ? 3 : g.passed <= config.twoStars ? 2 : 1);
 
-  TD.engine = { get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, canLay, layBarrel, stars, pointAt };
+  TD.engine = { get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, offered, barrelsOf, TOSS, stars, pointAt };
 })();

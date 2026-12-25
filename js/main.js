@@ -3,7 +3,7 @@
   const { engine: E, render: R, sound: S, text: T } = TD;
   const $ = (id) => document.getElementById(id);
   const canvas = $('field');
-  const ui = { picked: null, selected: null, hover: null, held: null };
+  const ui = { picked: null, selected: null, hover: null };
   let game = E.create();
   let running = false; // false while a full-screen panel is open
   let speed = 1;
@@ -48,10 +48,16 @@
     $('cards').append(b);
   }
 
-  // They stand in a gentle arch: the outer ones a little lower.
-  [...$('cards').children].forEach((b, i, all) => b.style.setProperty('--b', (((i / (all.length - 1)) * 2 - 1) ** 2).toFixed(2)));
+  // Only the towers this world offers. They stand in a gentle arch: the outer ones a little lower.
+  function shop() {
+    for (const b of $('cards').children) b.hidden = !E.offered(b.dataset.tower, game.stage);
+    const all = [...$('cards').children].filter((b) => !b.hidden);
+    all.forEach((b, i) => { b.style.setProperty('--b', (((i / (all.length - 1)) * 2 - 1) ** 2).toFixed(2)); R.icon(b.querySelector('canvas'), 'tower', b.dataset.tower); });
+    document.body.style.setProperty('--n', all.length);
+  }
 
   function pick(type) {
+    if (!E.offered(type, game.stage)) return;
     if (game.money < TD.towers[type].cost && ui.picked !== type) return toast(T.noMoney);
     if (ui.selected) select(null);
     ui.picked = ui.picked === type ? null : type;
@@ -165,18 +171,13 @@
     if (!running || e.button) return;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, spot(e));
-    ui.held = null;
     if (fingers.size === 1) {
       slide = { at: spot(e), moved: false };
       ui.hover = padAt(e);
-      // A finger that goes down on a barrel tower takes a barrel along; lifted without moving it is just a tap.
-      const { x, y } = cellOf(e), t = !ui.picked && (R.towerAt(game, ...spot(e)) || E.towerAt(game, x, y));
-      if (t && t.type === 'barrel' && t.stock > 0) ui.held = { tower: t, moved: false, reach: E.stats(t.type, t.up).splash, spot: null };
     } else { slide = { at: spot(e), moved: true }; ui.hover = null; }
   });
   canvas.addEventListener('pointermove', (e) => {
     const old = fingers.get(e.pointerId), now = spot(e);
-    if (old && ui.held) { carry(e, now); fingers.set(e.pointerId, now); return; }
     if (!old) { if (e.pointerType === 'mouse') ui.hover = padAt(e); return; }
     if (fingers.size === 2) {
       const other = [...fingers].find(([id]) => id !== e.pointerId)[1], far = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
@@ -187,29 +188,12 @@
     else if (Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) > 9) { slide.moved = true; R.pan(now[0] - old[0], now[1] - old[1]); }
     fingers.set(e.pointerId, now);
   });
-  function carry(e, now) {
-    if (!ui.held.moved) {
-      if (Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) < 9) return;
-      if (ui.selected) select(null);
-      ui.held.moved = true;
-    }
-    const spot = R.pathAt(now[0], now[1] - (e.pointerType === 'mouse' ? 0 : 44)); // above the finger, so it can be seen
-    ui.held.spot = Object.assign(spot, { near: spot.far < 0.8, ok: spot.far < 0.8 && E.canLay(game, spot.dist) });
-  }
-  function letGo() {
-    const { tower, spot } = ui.held;
-    ui.held = null;
-    if (!E.layBarrel(game, tower, spot.ok ? spot.dist : -1)) toast(spot.near ? T.tooClose : T.offPath); // it goes back to the tower
-    refresh();
-  }
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = spot(e); R.zoom(Math.exp(-e.deltaY * 0.0014), x, y); }, { passive: false });
   canvas.addEventListener('pointerleave', () => { if (!drag) ui.hover = null; });
-  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = ui.held = null; });
+  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = null; });
   canvas.addEventListener('pointerup', (e) => {
     const mine = fingers.delete(e.pointerId);
     if (e.pointerType !== 'mouse') ui.hover = null;
-    if (mine && running && ui.held && ui.held.moved) return letGo();
-    ui.held = null;
     if (!mine || !running || slide.moved || (drag && drag.moved)) return; // a drag from a card is finished above
     const { x, y } = ui.picked ? padAt(e) : cellOf(e);
     const tower = E.towerAt(game, x, y) || (!ui.picked && R.towerAt(game, ...spot(e)));
@@ -343,7 +327,6 @@
     else if (!$('menu').hidden) fromMenu = true;
     running = false;
     if (kind === 'intro') watchBack();
-    ui.held = null;
     hideMenu();
     const box = $('sheet-body');
     const parts = [];
@@ -464,25 +447,27 @@
   function adopt(g) {
     game = TD.game = g;
     E.enter(g.stage);
-    ui.selected = ui.picked = ui.hover = ui.held = null;
+    ui.selected = ui.picked = ui.hover = null;
     document.body.dataset.world = TD.stages[g.stage - 1].world;
     speed = 1;
+    shop();
     R.enter(canvas, g.stage);
   }
   // Three stars in the stage before give extra money here.
   function begin(stage) {
     const bonus = starsOf()[stage - 1] === 3 ? TD.config.starBonus : 0;
     forget(); adopt(E.create(stage, bonus)); closeSheet();
+    const news = Object.values(TD.towers).find((t) => t.world && TD.stages.findIndex((s) => s.world === t.world) === stage - 1); // a tower that joins here
     if (bonus) toast(T.bonusGiven(bonus));
+    if (news) setTimeout(() => toast(T.newTower(news.name)), bonus ? 1900 : 300);
   }
   const restart = () => begin(game.stage);
 
   function handle(e) {
     S.play(e.type, e.kind, e.x === undefined ? 0 : (R.px(e.x, e.y)[0] / R.view.w - 0.5) * 1.2);
     R.addEffect(e);
-    if (['build', 'upgrade', 'sell', 'lay', 'waveDone'].includes(e.type)) keep();
+    if (['build', 'upgrade', 'sell', 'waveDone'].includes(e.type)) keep();
     if (e.type === 'waveDone') { toast(T.waveDone(e.wave, e.bonus)); }
-    if (e.type === 'build' && E.towerAt(game, e.x, e.y)?.type === 'barrel') toast(T.barrelHint);
     if (e.type === 'boss') toast(T.bossComing(TD.nameOf(e.enemy, game.stage)));
     if (e.type === 'won') passed(game.stage, E.stars(game));
     if (e.type === 'won' || e.type === 'lost') { forget(); select(null); setTimeout(() => openSheet(e.type), 700); }
@@ -510,7 +495,7 @@
     R.resize(canvas);
     if (ui.selected) select(ui.selected);
     paintWorlds();
-    for (const b of $('cards').children) R.icon(b.querySelector('canvas'), 'tower', b.dataset.tower);
+    shop();
   }
   new ResizeObserver(layout).observe(canvas.parentElement);
   // Installed on a tablet or phone: works without internet, and the screen stays on during play.

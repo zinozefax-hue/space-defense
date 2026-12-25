@@ -215,7 +215,7 @@
   // The missile tower is tall and slim. On its top the missiles stand ready to launch: three when it is built, and every
   // upgrade adds one. They stand in rows of 2 to 6, a little smaller when it gets crowded.
   const DECK = 1.34, rowOf = (n) => Math.ceil(Math.sqrt(3 + n)), tallOf = (n) => 0.62 - rowOf(n) * 0.04;
-  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: (r) => 1.02 + r * 0.05, missile: (n) => DECK + tallOf(n), tesla: (r) => 1.36 + r * 0.1, barrel: () => 0.95 }; // where shots leave, in height
+  const HEAD = { laser: (r) => 1.42 + r * 0.12, particle: (r) => 1.02 + r * 0.05, missile: (n) => DECK + tallOf(n), tesla: (r) => 1.36 + r * 0.1, barrel: () => 0.95, guided: () => 1.75 }; // where shots leave, in height
   function flag(c, z, rank, col) {
     if (rank < 2) return; line(c, [P(0.3, -0.3, 0.1), P(0.3, -0.3, z)], 0.028, INK);
     const [x, y] = P(0.3, -0.3, z); poly(c, [[x, y], [x + 0.34, y + 0.09], [x, y + 0.19]], rank === 3 ? GOLD[1] : col, 0);
@@ -254,11 +254,23 @@
     },
   };
   // One missile standing on its tail, nose to the sky
-  function standing(c, x, y, z, r, h) {
-    const [u, v] = P(x, y, z), w = r * Math.SQRT2; for (const k of [-1, 1]) poly(c, [[u + k * w * 0.7, v - h * 0.36], [u + k * w * 1.75, v + w * 0.12], [u + k * w * 0.7, v]], k < 0 ? '#a83c5c' : '#7f1240', 0.006);
-    drum(c, x, y, r * 0.7, z, z + h * 0.1, DARK); drum(c, x, y, r, z + h * 0.08, z + h * 0.66, ['#fffaf4', '#fffaf4', '#d9b9c6']); drum(c, x, y, r * 1.04, z + h * 0.4, z + h * 0.49, [null, '#efb23c', '#bd7d25']);
-    cone(c, x, y, r, z + h * 0.66, h * 0.34, [null, '#f0564d', '#b02c40']);
+  function standing(c, x, y, z, r, h, nose = ['#f0564d', '#b02c40'], belt = ['#efb23c', '#bd7d25'], fins = ['#a83c5c', '#7f1240']) {
+    const [u, v] = P(x, y, z), w = r * Math.SQRT2; for (const k of [-1, 1]) poly(c, [[u + k * w * 0.7, v - h * 0.36], [u + k * w * 1.75, v + w * 0.12], [u + k * w * 0.7, v]], k < 0 ? fins[0] : fins[1], 0.006);
+    drum(c, x, y, r * 0.7, z, z + h * 0.1, DARK); drum(c, x, y, r, z + h * 0.08, z + h * 0.66, ['#fffaf4', '#fffaf4', '#d9b9c6']); drum(c, x, y, r * 1.04, z + h * 0.4, z + h * 0.49, [null, ...belt]);
+    cone(c, x, y, r, z + h * 0.66, h * 0.34, [null, ...nose]);
   }
+  // The guided missile: a wide silo with one big missile in it. `out` = how deep it still is after a launch, 0 (ready) to 10 (gone).
+  const BLUE = [null, '#4f7fe6', '#2c4ba6'];
+  towers.guided = (c, rank, color, out = 0) => {
+    flag(c, 1.6, rank, color); block(c, 0, 0, 0.44, 0, 0.12, PALE); drum(c, 0, 0, 0.4, 0.12, 0.44, STONE); drum(c, 0, 0, 0.41, 0.24, 0.31, rank ? GOLD : BLUE);
+    // the radar that watches the enemies
+    line(c, [P(-0.36, 0.2, 0.4), P(-0.36, 0.2, 0.98)], 0.05, DARK[1]); const [a, b] = P(-0.36, 0.2, 1.06); oval(c, a, b, 0.17, 0.12, '#8d6aa6', -0.6); oval(c, a - 0.02, b - 0.025, 0.14, 0.09, '#f4ecf7', -0.6); line(c, [[a, b], [a - 0.08, b - 0.13]], 0.025, DARK[1]); oval(c, a - 0.08, b - 0.13, 0.03, 0.03, '#ff5f3c');
+    drum(c, 0, 0, 0.43, 0.44, 0.52, rank === 3 ? GOLD : PALE); const [x, y] = P(0, 0, 0.52), r = 0.3 * Math.SQRT2; oval(c, x, y, r, r * K, '#3a1f4d'); oval(c, x, y + 0.03, r * 0.8, r * 0.8 * K, '#5b3470');
+    // tower of beams behind the missile
+    for (const [p, q] of [[-0.26, -0.1], [-0.1, -0.26]]) line(c, [P(p, q, 0.5), P(p, q, 1.5)], 0.045, DARK[1]); for (let i = 0; i < 4; i++) line(c, [P(-0.26, -0.1, 0.62 + i * 0.27), P(-0.1, -0.26, 0.75 + i * 0.27)], 0.028, DARK[2]);
+    if (out < 10) { c.save(); c.beginPath(); c.rect(x - 2, y - 4, 4, 4); c.ellipse(x, y, r, r * K, 0, 0, Math.PI); c.clip(); standing(c, 0.03, 0.03, 0.46 - out * 0.13, 0.145 + rank * 0.008, 1.24, BLUE.slice(1), ['#ffcf5c', '#d9902a'], ['#4f7fe6', '#2c4ba6']); c.restore(); }
+    for (let i = 0; i < 6; i++) { const k = (i / 6) * TAU + 0.3, [p, q] = P(Math.cos(k) * 0.37, Math.sin(k) * 0.37, 0.53); oval(c, p, q, 0.028, 0.022, i % 2 ? '#ffd978' : '#ff7a5c'); }
+  };
   // The barrel works: a small factory, with the finished barrels standing in front of it
   const KEGS = [[0.29, 0.29], [0.05, 0.29], [0.29, 0.05], [-0.19, 0.29], [0.29, -0.19], [0.29, 0.29, 0.2], [0.05, 0.29, 0.2], [0.29, 0.05, 0.2]]; // the last three stand on top of others
   towers.barrel = (c, rank, color, stock = 2) => {

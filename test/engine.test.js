@@ -6,14 +6,11 @@ require('../js/engine.js');
 const TD = globalThis.TD;
 const E = TD.engine;
 
-// Lays one ready barrel a little in front of the enemy that has come farthest: a player drags about one a second.
-function layOne(g) {
-  const lead = Math.max(0, ...g.enemies.map((e) => e.dist));
-  for (const t of g.towers) if (t.type === 'barrel') for (let d = Math.max(2, lead + 1.2); t.stock > 0 && d < lead + 12; d += 0.5) if (E.layBarrel(g, t, d)) return;
-}
+// The guided missile joins in the second world, so it is tried on stage 8.
+const homeOf = (type) => (TD.towers[type].world ? 8 : 1);
 function runWave(g) {
   E.startWave(g);
-  for (let i = 0; i < 60 * 400 && g.status === 'wave'; i++) { if (i % 60 === 0) layOne(g); E.step(g, 1 / 60); g.events = []; }
+  for (let i = 0; i < 60 * 400 && g.status === 'wave'; i++) { E.step(g, 1 / 60); g.events = []; }
   assert.notEqual(g.status, 'wave', 'a wave must end');
 }
 
@@ -66,9 +63,9 @@ test('building costs money, and only on a free platform', () => {
 
 test('25 upgrades for every tower, each one changes something, sell gives back 70%', () => {
   for (const type of Object.keys(TD.towers)) {
-    const g = E.create();
+    const g = E.create(homeOf(type));
     g.money = 1e6;
-    const t = E.build(g, type, 2, 1);
+    const t = E.build(g, type, ...TD.map.pads[0]);
     let count = 0;
     for (const track of TD.towers[type].tracks) {
       while (E.upgradeCost(t, track) !== null) {
@@ -103,14 +100,13 @@ test('every weapon hurts every enemy, on the ground and in the air', () => {
   const kinds = Object.values(TD.enemies);
   assert.ok(kinds.some((k) => k.air) && kinds.some((k) => !k.air));
   for (const type of Object.keys(TD.towers)) for (const enemy of Object.keys(TD.enemies)) {
-    const g = E.create();
+    const g = E.create(homeOf(type)), near = (p) => Math.hypot(p[0] - TD.map.path[0][0], p[1] - TD.map.path[0][1]);
     g.money = 1000;
-    const tower = E.build(g, type, 2, 1);
-    if (type === 'barrel') assert.ok(E.layBarrel(g, tower, 1));
+    assert.ok(E.build(g, type, ...[...TD.map.pads].sort((a, b) => near(a) - near(b))[0]));
     E.startWave(g);
     g.queue = [{ type: enemy, at: 0 }, { type: 'grunt', at: 999 }];
     let hurt = false;
-    for (let i = 0; i < 240 && !hurt; i++) { E.step(g, 1 / 60); hurt = g.money > 1000 - TD.towers[type].cost || g.enemies.some((e) => e.hp < e.maxHp); }
+    for (let i = 0; i < 600 && !hurt; i++) { E.step(g, 1 / 60); hurt = g.money > 1000 - TD.towers[type].cost || g.enemies.some((e) => e.hp < e.maxHp); }
     assert.ok(hurt, type + ' vs ' + enemy);
   }
 });
@@ -153,28 +149,55 @@ test('lightning jumps from one enemy to the next, and more with upgrades', () =>
   assert.equal(count(2), 5);
 });
 
-test('barrels: made only during a wave up to what fits, laid only on the path with room between, gone after one blast', () => {
+test('barrels: the tower throws them by itself, only on the path within its reach, spread out, up to what fits, and each blows up once', () => {
   const g = E.create();
   g.money = 5000;
   const t = E.build(g, 'barrel', 2, 1);
-  assert.equal(t.stock, 1, 'one comes with the tower');
+  assert.equal(g.barrels.length, 1, 'one comes with the tower');
   for (let i = 0; i < 600; i++) E.step(g, 1 / 60);
-  assert.equal(t.stock, 1, 'nothing is made between waves');
-  assert.equal(E.layBarrel(g, t, 0.1), false, 'not in the gate');
-  assert.ok(E.layBarrel(g, t, 2));
-  assert.equal(E.layBarrel(g, t, 5), false, 'none left');
+  assert.equal(g.barrels.length, 1, 'nothing is made between waves');
   E.startWave(g);
-  g.queue = [{ type: 'grunt', at: 1 }, { type: 'grunt', at: 1.2 }, { type: 'grunt', at: 999 }];
-  for (let i = 0; i < 60 * 30; i++) E.step(g, 1 / 60);
-  assert.equal(t.stock, 3, 'the store is full');
-  assert.equal(g.barrels.length, 0, 'it went off');
-  assert.equal(g.enemies.length, 0, 'and took both with it');
-  assert.ok(E.layBarrel(g, t, 6));
-  assert.equal(E.layBarrel(g, t, 6.2), false, 'too close to the other');
+  g.queue = [{ type: 'grunt', at: 40 }, { type: 'grunt', at: 999 }];
+  for (let i = 0; i < 60 * 39; i++) E.step(g, 1 / 60);
+  assert.equal(g.barrels.length, E.stats('barrel', t.up).store, 'as many as fit');
+  for (const b of g.barrels) {
+    assert.ok(Math.hypot(b.x - t.x, b.y - t.y) <= E.stats('barrel', t.up).range);
+    assert.ok(E.pathCells.has(`${Math.round(b.x)},${Math.round(b.y)}`));
+    for (const o of g.barrels) assert.ok(o === b || Math.abs(o.dist - b.dist) > 1, 'spread out');
+  }
+  const full = g.barrels.length;
+  for (let i = 0; i < 60 * 20 && g.barrels.length === full && g.enemies.length < 2; i++) E.step(g, 1 / 60);
+  assert.equal(g.enemies.length, 0, 'the robot stepped on one');
+  for (let i = 0; i < 60 * 2; i++) E.step(g, 1 / 60);
+  assert.equal(g.barrels.length, full, 'and a new one took its place');
   g.status = 'ready';
   const back = E.load(JSON.parse(JSON.stringify(E.save(g))));
   assert.deepEqual(E.save(back), E.save(g), 'saved with the game');
-  assert.equal(back.barrels.length, 1);
+  assert.equal(E.barrelsOf(back, back.towers[0]), full);
+});
+
+test('the guided missile: only from the second world, costs 300 or more, and lands on the thickest crowd', () => {
+  assert.ok(TD.towers.guided.cost >= 300);
+  const first = E.create(7);
+  first.money = 5000;
+  assert.equal(E.build(first, 'guided', ...TD.map.pads[0]), null, 'not in the first world');
+  const g = E.create(8);
+  g.money = 5000;
+  const mid = E.pointAt(4), [x, y] = [...TD.map.pads].sort((a, b) => Math.hypot(a[0] - mid.x, a[1] - mid.y) - Math.hypot(b[0] - mid.x, b[1] - mid.y))[0], t = E.build(g, 'guided', x, y);
+  E.startWave(g);
+  // one enemy ahead, and a crowd of five behind it
+  g.queue = [{ type: 'grunt', at: 0 }, ...Array.from({ length: 5 }, (_, i) => ({ type: 'grunt', at: 3.5 + i * 0.15 })), { type: 'grunt', at: 999 }];
+  t.wait = 9;
+  for (let i = 0; i < 60 * 5; i++) { t.wait = 9; E.step(g, 1 / 60); }
+  assert.ok(g.enemies.every((e) => Math.hypot(e.x - x, e.y - y) <= 5), 'all within reach');
+  const lead = g.enemies[0];
+  t.wait = 0;
+  let boom = 0;
+  g.events = [];
+  for (let i = 0; i < 60 * 3; i++) { E.step(g, 1 / 60); boom += g.events.filter((e) => e.type === 'boom').length; g.events = []; if (t.wait < 3) t.wait = 9; }
+  assert.equal(boom, 1);
+  assert.equal(g.enemies.length, 1, 'the whole crowd is gone');
+  assert.equal(g.enemies[0], lead);
 });
 
 test('scenery never sits on the path', () => {

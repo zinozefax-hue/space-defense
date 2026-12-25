@@ -41,11 +41,17 @@
       damage: 55, rate: 0.5, range: 2.6, jumps: 2,
       tracks: ['power', 'rate', 'range', 'chain', 'giant'],
     },
-    // Does not shoot. It makes explosive barrels while a wave is running, and the player drags them onto the path.
+    // Does not shoot. While a wave is running it makes explosive barrels and throws them by itself onto the path around it.
     barrel: {
-      name: 'חביות נפץ', about: 'מוקשים שמניחים בשביל', color: '#b8432f', cost: 90,
-      damage: 80, every: 7, splash: 0.9, store: 3,
+      name: 'חביות נפץ', about: 'מפזר חביות על השביל', color: '#b8432f', cost: 90,
+      damage: 80, every: 6, splash: 0.9, range: 3, store: 4, // store = how many of its barrels can lie on the path at once
       tracks: ['power', 'make', 'blast', 'store', 'fire'],
+    },
+    // One big missile at a time. It flies in a high arc to the thickest crowd, follows it, and blows up wide.
+    guided: {
+      name: 'טיל מונחה', about: 'טיל ענק למקבץ אויבים', color: '#3b67cf', cost: 300, world: 1, // from the second world on
+      damage: 170, rate: 0.17, range: 5, splash: 1.7, flight: 1.6, // flight = seconds in the air
+      tracks: ['power', 'rate', 'range', 'wide', 'twin'],
     },
   };
 
@@ -61,9 +67,10 @@
     beam: { name: 'מטען', price: 0.6, at: [0, 0.02, 0.04, 0.06, 0.09, 0.12], show: (v) => `+${Math.round(v * 100)}% לכל נתפס` }, // the more robots on the net, the stronger it is
     weaken: { name: 'החלשה', price: 0.8, at: [0, 0.1, 0.2, 0.3, 0.4, 0.5], show: (v) => `נזק +${Math.round(v * 100)}%` },
     blast: { name: 'רדיוס', price: 0.5, at: [0, 0.12, 0.24, 0.38, 0.52, 0.7], show: (v) => `פיצוץ ${(0.9 + v).toFixed(1)}` },
+    wide: { name: 'רדיוס', price: 0.5, at: [0, 0.15, 0.3, 0.5, 0.7, 0.9], show: (v) => `פיצוץ ${(1.7 + v).toFixed(1)}` },
     twin: { name: 'טיל תאום', price: 0.7, at: [0, 0.2, 0.4, 0.6, 0.8, 1], show: (v) => `בעוצמה ${Math.round(v * 100)}%` },
-    make: { name: 'קצב ייצור', price: 0.6, at: [1, 1.2, 1.45, 1.75, 2.1, 2.6], show: (v) => `כל ${(7 / v).toFixed(1)} שניות` },
-    store: { name: 'מחסן', price: 0.4, at: [0, 1, 2, 3, 4, 5], show: (v) => `עד ${3 + v} חביות` },
+    make: { name: 'קצב ייצור', price: 0.6, at: [1, 1.2, 1.45, 1.75, 2.1, 2.6], show: (v) => `כל ${(6 / v).toFixed(1)} שניות` },
+    store: { name: 'כמות', price: 0.4, at: [0, 1, 2, 3, 4, 5], show: (v) => `עד ${4 + v} בשביל` },
     fire: { name: 'אש', price: 0.6, at: [0, 6, 12, 20, 30, 45], show: (v) => `${v} לשנייה` },
     chain: { name: 'קפיצות', price: 0.6, at: [0, 1, 2, 3, 4, 6], show: (v) => `עד ${3 + v} אויבים` },
     giant: { name: 'נגד שריון', price: 0.5, at: [0, 0.2, 0.4, 0.65, 0.9, 1.2], show: (v) => `נזק +${Math.round(v * 100)}%` },
@@ -113,7 +120,7 @@
 
   TD.text = {
     title: 'ZINO TD',
-    help: ['בונים רק על הבמות: גוררים מגדל אל במה פנויה, או בוחרים ונוגעים בה', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'ממגדל חביות נפץ גוררים חבית באצבע אל השביל', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובאחרון שבהם הבוסים'],
+    help: ['בונים רק על הבמות: גוררים מגדל אל במה פנויה, או בוחרים ונוגעים בה', 'נוגעים במגדל שבנית, והשדרוגים נפתחים סביבו', 'מגדל חביות נפץ מפזר לבד חביות על השביל שסביבו', 'מהעולם השני: טיל מונחה, שעף אל המקבץ הכי צפוף של אויבים', 'מזיזים את המפה באצבע, ומקרבים בשתי אצבעות', 'כל נשק פוגע גם בהולכים וגם במעופפים', 'עשרים גלים, ובאחרון שבהם הבוסים'],
     play: 'מתחילים', carryOn: (s, n) => `ממשיכים: שלב ${s}, גל ${n}`, goStage: (n) => `מתחילים את שלב ${n}`, stage: (n) => `שלב ${n}`, stages: 'בחירת שלב', world: (n) => `עולם ${n}`, progress: (n, of) => `${n} מתוך ${of} שלבים`, locked: (n) => `נפתח אחרי שלב ${n}`,
     lives: 'חיים', money: 'מטבעות', wave: 'גל',
     startWave: (n) => `שחרור גל ${n}`, waveRunning: (n) => `גל ${n} בעיצומו`, left: (n) => `נשארו ${n} אויבים`,
@@ -127,7 +134,7 @@
     won: (n) => `שלב ${n} הושלם!`, wonNote: (boss, n) => `ניצחת את ${boss}, ונשארו ${n} חיים.`, next: (n) => `לשלב ${n}`, nextNote: 'מפה חדשה, ואויבים קצת יותר חזקים.', nextWorld: (name) => `הכוכב הראשון ניצל! הבא בתור: ${name}, ושם מחכים יצורים חדשים.`, fly: 'טסים לכוכב הבא', allDone: 'סיימת את כל השלבים. אלוף החלל!', starBonus: (passed, n, more) => `${passed ? 'רק אויב אחד עבר!' : 'אף אויב לא עבר!'} 3 כוכבים${more ? ` ובונוס של ${n} מטבעות לשלב הבא` : ''}`, slipped: (n, bonus) => `${n} אויבים עברו בשער. אם עובר לכל היותר אחד, מקבלים 3 כוכבים${bonus ? ` ובונוס של ${bonus} מטבעות` : ''}.`, bonusGiven: (n) => `בונוס 3 כוכבים: ${n} מטבעות נוספו`, sameStage: 'שוב השלב הזה',
     lost: 'המבצר נפל', lostNote: (n) => `האויבים פרצו בגל ${n}. כדאי לשלב רשת חשמל עם טילים, וטסלה נגד הכבדים.`,
     again: 'ניסיון נוסף', version: (d) => `גרסה מ־${d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
-    barrelHint: 'גוררים חבית מהמגדל אל השביל', offPath: 'חבית מניחים על השביל', tooClose: 'צמוד מדי לחבית אחרת',
+    newTower: (name) => `מגדל חדש: ${name}!`,
     pickFirst: 'קודם בוחרים מגדל', noMoney: 'אין מספיק מטבעות', blocked: 'בונים רק על במה פנויה',
     waveDone: (n, bonus) => `גל ${n} נעצר! בונוס ${bonus}`, bossComing: (name) => `${name} בדרך!`,
   };

@@ -149,7 +149,7 @@ body[data-world="1"] #sheet .best { color: #ff9ad2; }
 .parade { display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 12px; background: var(--sun); }
 
 @media (max-width: 420px) { #ring { --w: 76px; } header { gap: 12px; padding-inline: 10px; } .tools button { width: 42px; } }
-@media (max-width: 350px) { #sheet .tone { font-size: 14px; padding: 0; } #ring { --w: 71px; --rx: 83px; } }
+@media (max-width: 350px) { .card b { padding: 0 1px; font-size: 9px; } .card .price { left: calc(50% - var(--d) * .5 - 4px); } #sheet .tone { font-size: 14px; padding: 0; } #ring { --w: 71px; --rx: 83px; } }
 .parade canvas { flex: 0 1 70px; min-width: 0; width: 0; aspect-ratio: 1; }
 .stars { display: flex; gap: 6px; font-size: 54px; line-height: 1; color: var(--deep); }
 .stars .on { color: #e79a1e; }
@@ -159,7 +159,7 @@ body[data-world="1"] #sheet .best { color: #ff9ad2; }
   body { --bar: 62px; --right: 232px; grid-template: "top" auto "map" minmax(0, 1fr) / minmax(0, 1fr); }
   #cards { --d: clamp(36px, 6.6vh, 54px); --bow: 4px; grid-area: top; justify-self: start; align-self: center; margin-right: calc(var(--right) + env(safe-area-inset-right)); padding: 0; margin-top: calc(var(--bow) * -1); gap: clamp(0px, .5vw, 10px); }
   .card { width: calc(var(--d) + 27px); }
-  #start { grid-area: top; justify-self: end; align-self: center; margin: 0; margin-left: calc(120px + env(safe-area-inset-left)); height: 44px; width: min(360px, calc(100vw - var(--right) - 136px - 5 * (clamp(36px, 6.6vh, 54px) + 27px + clamp(0px, .5vw, 10px)))); flex-direction: column; gap: 0; padding: 0 6px; }
+  #start { grid-area: top; justify-self: end; align-self: center; margin: 0; margin-left: calc(120px + env(safe-area-inset-left)); height: 44px; width: min(360px, calc(100vw - var(--right) - 136px - var(--n, 5) * (clamp(36px, 6.6vh, 54px) + 27px + clamp(0px, .5vw, 10px)))); flex-direction: column; gap: 0; padding: 0 6px; }
   #start small { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
 }
 /* Tablets: bigger buttons and text for fingers. */

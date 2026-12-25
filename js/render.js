@@ -105,10 +105,12 @@
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   const TOWER = [-0.85, -2.6, 0.95, 0.7], TALL = [-0.85, -3.2, 0.95, 0.7];
 
-  function drawTower(c, type, x, y, rank, kick, t, w, stock = 2) {
+  // After a launch the silo is empty for a while, and then the next missile rises in it, just in time.
+  const deep = (w, kick) => { if (!w || kick > 60) return 0; const all = 1 / TD.engine.stats('guided', w.up).rate, k = 1 - w.wait / all; return w.wait <= 0 ? 0 : Math.round(10 * (1 - Math.max(0, Math.min(1, (k - 0.35) / 0.55)))); };
+  function drawTower(c, type, x, y, rank, kick, t, w) {
     const [u, v] = P(x, y, STAND), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
-    const out = type === 'barrel' ? stock : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, type === 'missile' ? TALL : TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
+    const out = type === 'barrel' ? 2 + rank - (kick < 0.8 ? 1 : 0) : type === 'guided' ? deep(w, kick) : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, type === 'missile' || type === 'guided' ? TALL : TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
     paint();
     if (type === 'barrel') {
       const busy = w && w.wait !== seen.get(w); if (w) seen.set(w, w.wait); // the wheel turns and the chimney smokes only while it works
@@ -117,7 +119,7 @@
     }
     const top = -A.HEAD[type](rank) * Z;
     if ((type === 'tesla' || type === 'particle') && kick > 0.25) { if (Math.sin(t * 9 + x * 3 + y) > 0.2) { const a = Math.floor(t * 11 + x) * 2.4; bolt(c, 0, top, Math.cos(a) * 0.42, top + Math.sin(a) * 0.3, 0.025, 0.9, type === 'particle' ? GREEN : VIOLET); } }
-    else if (type !== 'barrel' && kick < 0.12) { const r = 0.34 * (1 - kick / 0.12); poly(c, [[-r, top], [-r * 0.25, top - r * 0.25], [0, top - r], [r * 0.25, top - r * 0.25], [r, top], [r * 0.25, top + r * 0.25], [0, top + r], [-r * 0.25, top + r * 0.25]], '#fffaf0', 0); }
+    else if (type !== 'barrel' && type !== 'guided' && kick < 0.12) { const r = 0.34 * (1 - kick / 0.12); poly(c, [[-r, top], [-r * 0.25, top - r * 0.25], [0, top - r], [r * 0.25, top - r * 0.25], [r, top], [r * 0.25, top + r * 0.25], [0, top + r], [-r * 0.25, top + r * 0.25]], '#fffaf0', 0); }
     c.restore();
   }
 
@@ -229,7 +231,7 @@
 
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
-  const LIFE = { laser: 0.11, zap: 0.26, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, lay: 0.35, made: 0.35, leak: 0.7 };
+  const LIFE = { laser: 0.11, zap: 0.26, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, leak: 0.7 };
   function clearEffects() { effects = []; bits = []; stains = []; wreck = []; trails = []; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
@@ -269,12 +271,14 @@
   function burst(x, y, n, colors, speed, size) { for (let i = 0; i < n && bits.length < 240; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 1.1, age: 0, life: 0.35 + Math.random() * 0.45, size: size * (0.5 + Math.random()), color: colors[i % colors.length], spin: Math.random() * 6 }); } }
   const bodyAt = (p) => { const [u, v] = P(p.x, p.y); return [u, v - (p.air ? LIFT + 0.35 : 0.45)]; };
   function addEffect(e) {
-    if (['laser', 'particle', 'missile', 'tesla'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
+    if (['laser', 'particle', 'missile', 'tesla', 'guided', 'lay'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
+    if (e.type === 'guided') { const [u, v] = P(e.x, e.y, STAND + 0.5); burst(u, v, 14, ['#fff4f0', '#ffd978', '#e9d3e2'], 1.8, 0.2); }
     if (!LIFE[e.type] || effects.length > 160) return;
-    const kind = e.enemy && TD.enemies[e.enemy], onWall = ['build', 'upgrade', 'sell', 'made'].includes(e.type);
+    const kind = e.enemy && TD.enemies[e.enemy], onWall = ['build', 'upgrade', 'sell'].includes(e.type);
     let [u, v] = onWall ? P(e.x, e.y, STAND) : bodyAt({ ...e, air: e.air || (kind && kind.air) });
     if (e.type === 'upgrade') effects = effects.filter((o) => o.type !== 'upgrade' || o.u !== u || o.v !== v);
-    effects.push({ ...e, u, v, age: 0, life: e.type === 'tesla' ? 0.42 + e.path.length * HOP : LIFE[e.type] });
+    effects.push({ ...e, u, v, age: 0, life: e.kind === 'guided' ? 0.85 : e.type === 'tesla' ? 0.42 + e.path.length * HOP : LIFE[e.type] });
+    if (e.kind === 'guided') { burst(u, v, 26, ['#ffc845', '#f2643d', '#fff1e6', '#4f7fe6'], 4.6, 0.17); burst(u, v, 14, ['#6b3a70', '#4a2347'], 3, 0.15); }
     if (e.type === 'boom') { if (e.kind === 'barrel') burst(u, v, 16, ['#dc4a38', '#ffd978', '#4a2347'], 3.4, 0.13); burst(u, v, 9, ['#ffc845', '#f2643d', '#fff1e6'], 2.4, 0.12); if (!e.air) stains.push({ u, v: v + 0.45, r: e.size * 0.75, age: 0, life: 5, color: '#6b3a70' }); }
     if (e.type === 'kill') {
       const r = kind.size * SIZE, scrap = A.creatures[e.enemy], all = scrap.pieces;
@@ -309,7 +313,8 @@
       else if (e.type === 'zap') {
         const [gx, gy] = [u, v + (e.air ? LIFT : 0)]; if (e.air) bolt(c, gx, gy, u, v, 0.03, 1 - k, GREEN);
         for (let i = 0; i < 4; i++) { const a = i * 1.57 + Math.random(), r = 0.3 + k * 0.35; bolt(c, u, v, u + Math.cos(a) * r, v + Math.sin(a) * r, 0.026 * (1 - k * 0.5), 1 - k * 0.7, GREEN); }
-      } else if (e.type === 'boom') {
+      } else if (e.kind === 'guided') drawBlast(c, u, v, e.size * Math.SQRT2, k);
+      else if (e.type === 'boom') {
         const r = e.size * 1.15 * (0.35 + 0.65 * Math.sqrt(k)); c.globalAlpha = Math.min(1, 1.6 * (1 - k)); oval(c, u, v, r, r * 0.66, '#f2643d'); oval(c, u, v, r * 0.72 * (1 - k * 0.4), r * 0.48 * (1 - k * 0.4), '#ffb545'); oval(c, u, v, r * 0.42 * (1 - k), r * 0.3 * (1 - k), '#fff7ea'); ring(c, u, v + 0.3, r * 1.25, '#fff1e6', 0.07 * (1 - k));
       } else if (e.type === 'kill') texts.push([`+${e.reward}`, u, v - 0.3 - k * 0.7, Math.min(1, 2 * (1 - k))]);
       else { c.globalAlpha = 1 - k; ring(c, u, v, 0.5 + k * 0.6, e.type === 'leak' ? '#c9163f' : GOLD[1], 0.1 * (1 - k) + 0.02); }
@@ -325,10 +330,11 @@
   // The smoke a missile leaves shows the whole way it came, and fades after it lands.
   let trails = [];
   function drawTrails(c, g, dt) {
-    for (const r of trails) { if (!g.shots.includes(r.shot)) r.age += dt; const a = 1 - r.age / 0.6; if (a <= 0) continue; for (const [w, col] of [[0.15, `rgba(255,247,240,${0.42 * a})`], [0.05, `rgba(255,200,69,${0.8 * a})`]]) line(c, r.points, w, col); }
+    for (const r of trails) { if (!g.shots.includes(r.shot)) r.age += dt; const a = 1 - r.age / 0.6; if (a <= 0) continue; for (const [w, col] of [[0.15 * (r.wide || 1), `rgba(255,247,240,${0.42 * a})`], [0.05 * (r.wide || 1), `rgba(255,200,69,${0.8 * a})`]]) line(c, r.points, w, col); }
     trails = trails.filter((r) => r.age < 0.6);
   }
   function drawShot(c, b, t, g) {
+    if (b.kind === 'guided') return drawGuided(c, b);
     if (b.from === undefined) { b.from = [b.x, b.y]; b.far = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; const w = g.towers.find((o) => Math.abs(o.x - b.x) < 0.4 && Math.abs(o.y - b.y) < 0.4); b.grown = w ? grown(w) : 0; }
     // Straight up from the tower first, then over the top and down onto the path.
     const left = Math.hypot(b.tx - b.x, b.ty - b.y), p = Math.max(b.flown || 0, Math.min(1, 1 - left / b.far)), z0 = b.air ? 0.8 : 0.3, z1 = STAND + A.HEAD.missile(b.grown) - 0.2, n = volley(b.grown), wx = b.tx - b.from[0], wy = b.ty - b.from[1], l = Math.hypot(wx, wy) || 1; b.flown = p;
@@ -345,21 +351,51 @@
     }
   }
 
+  // ---- the guided missile: its mark on the ground, its high arc, and the wide blast
+  function drawAims(c, g, t) {
+    for (const b of g.shots) {
+      if (b.kind !== 'guided') continue;
+      const k = b.age / b.flight, [u, v] = P(b.tx, b.ty), r = b.splash * Math.SQRT2 * (1.25 - 0.25 * Math.min(1, k * 2.5)), a = Math.min(1, k * 4);
+      c.globalAlpha = a; oval(c, u, v, r, r * K, `rgba(255,80,70,${0.18 + 0.16 * k})`); ring(c, u, v, r, '#fff8f0', 0.09); ring(c, u, v, r, '#e8483f', 0.045); ring(c, u, v, r * 0.4, '#e8483f', 0.04);
+      for (let i = 0; i < 4; i++) { const w = i * 1.571 + t * 1.6, x = Math.cos(w), y = Math.sin(w) * K; line(c, [[u + x * r * 0.72, v + y * r * 0.72], [u + x * r * 1.12, v + y * r * 1.12]], 0.075, '#e8483f'); }
+      c.globalAlpha = 1;
+    }
+  }
+  function drawGuided(c, b) {
+    const [fx, fy] = b.from, z1 = STAND + 0.6, top = 3.4 + Math.hypot(b.tx - fx, b.ty - fy) * 0.16;
+    // Toward a place straight below or above on the screen it swings out to the side, so the arc is always seen as an arc.
+    const across = b.tx - fx - (b.ty - fy), bow = (b.bow ??= Math.max(0, 1.5 - Math.abs(across) * 0.45) * (across < 0 ? -1 : 1));
+    const at = (q) => { const go = q ** 1.35, [x, y] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go, z1 * (1 - q) + 4 * top * q * (1 - q)); return [x + bow * Math.sin(Math.PI * q ** 1.2), y]; };
+    const q = Math.min(1, b.age / b.flight), [u, v] = at(q), near = Math.min(q, 0.97), [u1, v1] = at(near), [u2, v2] = at(near + 0.03), go = q ** 1.35, [su, sv] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go);
+    oval(c, su, sv, 0.34, 0.13, 'rgba(84,34,96,.3)');
+    if (!b.trail) trails.push((b.trail = { shot: b, age: 0, points: [at(0)], wide: 1.9 }));
+    const way = b.trail.points, last = way[way.length - 1]; if (Math.hypot(u - last[0], v - last[1]) > 0.1) way.push([u, v]);
+    c.save(); c.translate(u, v); c.rotate(Math.atan2(v2 - v1, u2 - u1)); c.scale(1.75, 1.75);
+    const fire = 0.3 + Math.random() * 0.14; poly(c, [[-0.26, -0.075], [-0.26 - fire, 0], [-0.26, 0.075]], '#f2643d', 0); poly(c, [[-0.26, -0.045], [-0.26 - fire * 0.6, 0], [-0.26, 0.045]], '#ffe08a', 0);
+    poly(c, [[-0.28, -0.19], [-0.08, -0.06], [-0.08, 0.06], [-0.28, 0.19], [-0.23, 0]], '#2c4ba6', 0); c.fillStyle = '#fffaf4'; c.fillRect(-0.26, -0.085, 0.42, 0.17); c.fillStyle = '#d9b9c6'; c.fillRect(-0.26, 0.02, 0.42, 0.065); c.fillStyle = '#ffcf5c'; c.fillRect(-0.02, -0.085, 0.06, 0.17);
+    poly(c, [[0.16, -0.085], [0.27, -0.05], [0.38, 0], [0.27, 0.05], [0.16, 0.085]], '#4f7fe6', 0); poly(c, [[0.16, 0.02], [0.38, 0], [0.27, 0.05], [0.16, 0.085]], '#2c4ba6', 0);
+    c.restore();
+  }
+  // A flash, a ball of fire that rises and turns to smoke, and a wave that runs over the ground
+  function drawBlast(c, u, v, r, k) {
+    const grow = 1 - (1 - Math.min(1, k * 2.2)) ** 3, fade = Math.min(1, 2.2 * (1 - k)), up = k * 0.7;
+    ring(c, u, v + 0.45, r * (0.3 + 0.95 * (1 - (1 - k) ** 3)), `rgba(255,241,230,${1 - k})`, 0.22 * (1 - k)); c.globalAlpha = 0.5 * fade; oval(c, u, v + 0.45, r * grow, r * grow * K, '#ff8a4c');
+    c.globalAlpha = fade; const puff = (dx, dy, size, col) => oval(c, u + dx * r, v + dy * r - up, size * r * grow, size * r * grow * 0.86, col);
+    const dark = k > 0.4 ? '#8a4a78' : '#d9432f'; puff(-0.36, 0.02, 0.36, dark); puff(0.36, 0.04, 0.36, dark); puff(0, -0.16, 0.5, dark); puff(-0.22, -0.04, 0.34, '#f2643d'); puff(0.24, -0.02, 0.33, '#f2643d'); puff(0, -0.18, 0.38 * (1 - k * 0.4), '#ffb545'); puff(0, -0.14, 0.26 * (1 - k), '#fff7ea');
+    if (k < 0.14) { c.globalAlpha = 1 - k / 0.14; oval(c, u, v, r * 1.1, r * 0.8, '#ffffff'); }
+  }
+
+  // How long a barrel has been in the air. Between waves the rules stand still, but the throw is still seen to its end.
+  const tosses = new WeakMap(), landing = new WeakSet();
+  function airborne(b, dt) {
+    const all = TD.engine.TOSS, before = tosses.get(b) ?? b.age, now = Math.max(b.age, before + dt);
+    if (before < all && now >= all) landing.add(b);
+    tosses.set(b, now); return now / all;
+  }
+
   function drawRange(c, x, y, range, color) {
     const [u, v] = P(x, y, WALL * 0.5), r = range * Math.SQRT2;
     oval(c, u, v, r, r * K, 'rgba(255,250,240,.26)'); ring(c, u, v, r, '#fff8f0', 3.5 / view.hw); ring(c, u, v, r, color, 1.6 / view.hw);
-  }
-  // The barrel on the finger. Over the path it snaps to its place and shows how far the blast will reach.
-  function drawHeld(c, held, t) {
-    const spot = held.spot, [u, v] = spot.ok ? P(spot.x, spot.y) : [(spot.sx - view.x) / view.hw, (spot.sy - view.y) / view.hw], lift = 0.12 + Math.sin(t * 6) * 0.03;
-    if (spot.ok) { const r = held.reach * Math.SQRT2; oval(c, u, v, r, r * K, 'rgba(255,160,80,.28)'); ring(c, u, v, r, '#fff8f0', 3.5 / view.hw); ring(c, u, v, r, '#dc4a38', 1.6 / view.hw); }
-    c.save(); c.translate(u, v - (spot.ok ? lift : 0)); c.globalAlpha = spot.ok ? 1 : 0.7; A.keg(c, 0.1, 0.1, 0, 2.7); c.restore();
-  }
-  // The point of the path nearest to a point on the screen
-  function pathAt(sx, sy) {
-    const a = (sx - view.x) / view.hw, sum = (sy - view.y) / view.hw / K, x = (sum + a) / 2, y = (sum - a) / 2, E = TD.engine;
-    let best = null; for (let d = 0; d <= E.pathLength; d += 0.1) { const p = E.pointAt(d), far = Math.hypot(p.x - x, p.y - y); if (!best || far < best.far) best = { dist: d, x: p.x, y: p.y, far, sx, sy }; }
-    return best;
   }
   const tile = (x, y, r) => [P(x - r, y - r, STAND), P(x + r, y - r, STAND), P(x + r, y + r, STAND), P(x - r, y + r, STAND)];
 
@@ -389,9 +425,7 @@
     c.drawImage(fort, U.x0, U.y0, U.x1 - U.x0, U.y1 - U.y0);
     for (const d of stains) { d.age += dt; c.globalAlpha = Math.max(0, 0.3 * (1 - d.age / d.life)); oval(c, d.u, d.v, d.r, d.r * K, d.color); } c.globalAlpha = 1; stains = stains.filter((d) => d.age < d.life);
     if (ui.picked) for (let x = 0; x < map.cols; x++) for (let y = 0; y < map.rows; y++) if (E.canBuild(g, x, y)) { poly(c, tile(x, y, 0.4), 'rgba(255,255,255,.62)', 0); poly(c, tile(x, y, 0.33), 'rgba(120,205,200,.6)', 0); }
-    const held = ui.held && ui.held.moved ? ui.held : null;
-    drawNets(c, g, dt);
-    if (held) for (const cell of E.pathCells) { const [x, y] = cell.split(',').map(Number), [u, v] = P(x, y); oval(c, u, v, 0.13, 0.13 * K, 'rgba(255,250,240,.85)'); } // where a barrel can go
+    drawNets(c, g, dt); drawAims(c, g, t);
     if (ui.selected && TD.towers[ui.selected.type].range) drawRange(c, ui.selected.x, ui.selected.y, E.stats(ui.selected.type, ui.selected.up).range, TD.towers[ui.selected.type].color);
     const ghost = ui.picked && ui.hover && ui.hover.x >= 0 && ui.hover.y >= 0 && ui.hover.x < map.cols && ui.hover.y < map.rows ? ui.hover : null, ok = ghost && E.canBuild(g, ghost.x, ghost.y);
     if (ghost && ok && TD.towers[ui.picked].range) drawRange(c, ghost.x, ghost.y, TD.towers[ui.picked].range, TD.towers[ui.picked].color);
@@ -399,6 +433,7 @@
     for (const w of g.towers) A.castShadow(c, w.x, w.y, 0.24, STAND, A.HEAD[w.type](0) * 0.85);
     for (const e of g.enemies) { const k = TD.enemies[e.type], r = k.size * SIZE, [u, v] = P(e.x, e.y); oval(c, u + r * (k.air ? 0.1 : 0.45), v + (k.air ? 0.05 : 0.02), r * 1.1, r * 0.42, 'rgba(84,34,96,.3)', k.air ? 0 : -0.12); }
 
+    for (const b of g.barrels) if (landing.has(b)) { landing.delete(b); const [u, v] = P(b.x, b.y); effects.push({ type: 'lay', u, v, age: 0, life: 0.35 }); burst(u, v, 5, ['#fff4f0', '#d9b9c6'], 1.2, 0.09); }
     // everything that stands up, from the back to the front
     const list = [[map.path[0][0] + map.path[0][1] - 0.3, () => { c.save(); c.translate(...P(...map.path[0])); A.gate(c, t); c.restore(); }]];
     const end = map.path[map.path.length - 1], danger = g.lives <= 6;
@@ -409,11 +444,16 @@
     map.decor.forEach(([x, y, kind], i) => { if (A.scenery[kind]) list.push([x + y, () => { c.save(); c.translate(...P(x, y, WALL)); stamp(c, `${kind}${i}`, [-0.7, -1.8, 0.8, 0.6], (k) => A.scenery[kind](k, i)); c.restore(); }]); });
     for (const w of g.towers) list.push([w.x + w.y, () => {
       const key = `${w.x},${w.y}`, kick = (kicks.get(key) ?? 9) + dt; kicks.set(key, kick);
-      drawTower(c, w.type, w.x, w.y, grown(w), kick, t, w, w.type === 'barrel' ? w.stock - (held && held.tower === w ? 1 : 0) : 0);
+      drawTower(c, w.type, w.x, w.y, grown(w), kick, t, w);
       if (w.type === 'particle') feed(c, w, kick);
     }]);
-    for (const b of g.barrels) list.push([b.x + b.y - 0.1, () => {
-      const [u, v] = P(b.x, b.y); oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
+    for (const b of g.barrels) list.push([b.x + b.y - 0.1 + (airborne(b, dt) < 1 ? 3 : 0), () => {
+      const [u, v] = P(b.x, b.y), fly = tosses.get(b) / E.TOSS;
+      if (fly < 1) { // thrown from its tower: it tumbles through the air and drops on the path
+        const [tx, ty] = b.from.split(',').map(Number), [a, d] = P(tx + (b.x - tx) * fly, ty + (b.y - ty) * fly, (STAND + 0.7) * (1 - fly) + 5 * fly * (1 - fly));
+        oval(c, u, v, 0.3 * fly, 0.13 * fly, 'rgba(84,34,96,.3)'); c.save(); c.translate(a, d - 0.25); c.rotate(fly * TAU * (b.x < tx ? -1 : 1)); c.translate(0, 0.25); A.keg(c, 0, 0, 0, 1.5 + 1.2 * fly); c.restore(); return;
+      }
+      oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
       if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.56); oval(c, a, d, 0.08, 0.08, '#fff1b8'); oval(c, a, d, 0.047, 0.047, '#ff5f3c'); }
     }]);
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
@@ -423,8 +463,6 @@
     drawTrails(c, g, dt); for (const b of g.shots) drawShot(c, b, t, g);
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }
-
-    if (held) drawHeld(c, held, t);
 
     c.setTransform(q, 0, 0, q, 0, 0);
     c.font = `800 ${Math.max(13, view.hw * 0.46)}px Heebo, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
@@ -436,9 +474,9 @@
   function icon(canvas, kind, type) {
     const size = canvas.clientWidth || 44; canvas.width = canvas.height = size * 2;
     const c = canvas.getContext('2d'); c.scale(2, 2);
-    if (kind === 'tower') { const s = size / (type === 'missile' ? 2.78 : 2.08); c.translate(size / 2, size * (type === 'missile' ? 0.84 : 0.79)); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
+    if (kind === 'tower') { const tall = type === 'missile' || type === 'guided', s = size / (tall ? 2.78 : 2.08); c.translate(size / 2, size * (tall ? 0.84 : 0.79)); c.scale(s, s); A.towers[type](c, 0, TD.towers[type].color); if (type === 'barrel') A.gear(c, 0.1); }
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * 0.5, size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, pathAt, px, draw, addEffect, clearEffects, icon };
+  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, px, draw, addEffect, clearEffects, icon };
 })();
