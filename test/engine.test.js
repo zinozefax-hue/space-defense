@@ -194,7 +194,7 @@ test('the guided missile: only from the second world, costs 300 or more, and lan
   t.wait = 0;
   let boom = 0;
   g.events = [];
-  for (let i = 0; i < 60 * 3; i++) { E.step(g, 1 / 60); boom += g.events.filter((e) => e.type === 'boom').length; g.events = []; if (t.wait < 3) t.wait = 9; }
+  for (let i = 0; i < 60 * (TD.towers.guided.flight + 0.5); i++) { E.step(g, 1 / 60); boom += g.events.filter((e) => e.type === 'boom').length; g.events = []; if (t.wait < 3) t.wait = 9; }
   assert.equal(boom, 1);
   assert.equal(g.enemies.length, 1, 'the whole crowd is gone');
   assert.equal(g.enemies[0], lead);

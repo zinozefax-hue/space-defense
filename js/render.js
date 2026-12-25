@@ -361,23 +361,30 @@
       c.globalAlpha = 1;
     }
   }
-  // Its way, on the screen: slowly up from the silo, one whole loop high in the air, over the top, and a dive onto the crowd.
-  const UP = 0.36, ROUND = 0.8, LOOP = 0.78; // when the loop begins and ends (0..1), and its radius
+  // Its way, on the screen: slowly up from the silo, round a wide flat ellipse high in the air, over its top once more, and a dive onto the crowd.
+  const UP = 0.28, ROUND = 0.8, TALLNESS = 0.9; // when the round begins and ends (0..1), and half the height of the ellipse
   function plan(b) {
-    const [sx, sy] = P(...b.from, STAND + 0.6), [ex, ey] = P(b.tx, b.ty), s = ex < sx ? -1 : 1;
-    const roof = -view.y / view.hw + LOOP + 0.45; // stays in sight when there is room for it
-    const cy = Math.min(Math.max(Math.min(sy - 4.5, ey - 3.4), roof), sy - 2.6, ey - 1.8);
-    return { sx, sy, s, cy, drift: Math.max(-1.6, Math.min(1.6, (ex - sx - s * 2 * LOOP) * 0.45)) };
+    const [sx, sy] = P(...b.from, STAND + 0.6), [ex, ey] = P(b.tx, b.ty), left = -view.x / view.hw + 0.5, right = (view.w - view.x) / view.hw - 0.5;
+    let s = ex < sx ? -1 : 1; const room = (d) => (d < 0 ? sx - left : right - sx) / 2;
+    let wide = Math.max(2, Math.min(2.9, Math.abs(ex - sx) / 2)); // it comes out of the round above the crowd, when that is far enough
+    if (room(s) < wide && room(-s) > room(s)) s = -s;
+    wide = Math.max(1.3, Math.min(wide, room(s)));
+    const roof = -view.y / view.hw + TALLNESS + 0.45, cy = Math.min(Math.max(Math.min(sy - 4.5, ey - 3.4), roof), sy - 2.6, ey - 1.8); // stays in sight when there is room for it
+    const steps = [0]; for (let i = 1; i <= 90; i++) { const w = ((i - 0.5) / 90) * 3 * Math.PI; steps.push(steps[i - 1] + Math.hypot(wide * Math.sin(w), TALLNESS * Math.cos(w))); } // the length of the way, so it keeps an even speed
+    return { sx, sy, s, cy, wide, steps };
   }
   function wayOf(b, q) {
-    const { sx, sy, s, cy, drift } = b.plan;
+    const { sx, sy, s, cy, wide, steps } = b.plan;
     if (q < UP) return [sx, sy + (cy - sy) * (q / UP) ** 1.8];
-    if (q < ROUND) { const k = (q - UP) / (ROUND - UP), a = k * 3 * Math.PI; return [sx + s * LOOP * (1 - Math.cos(a)) + drift * k * k * (3 - 2 * k), cy - LOOP * Math.sin(a)]; }
-    const k = ((q - ROUND) / (1 - ROUND)) ** 1.15, r = 1 - k, x = sx + s * 2 * LOOP + drift, [ex, ey] = P(b.tx, b.ty, 0.2);
-    return [r * r * x + 2 * r * k * x + k * k * ex, r * r * cy + 2 * r * k * (cy + (ey - cy) * 0.5) + k * k * ey];
+    if (q < ROUND) {
+      const far = ((q - UP) / (ROUND - UP)) * steps[90], i = Math.max(1, steps.findIndex((d) => d >= far)), a = ((i - 1 + (far - steps[i - 1]) / (steps[i] - steps[i - 1])) / 90) * 3 * Math.PI;
+      return [sx + s * wide * (1 - Math.cos(a)), cy - TALLNESS * Math.sin(a)];
+    }
+    const k = ((q - ROUND) / (1 - ROUND)) ** 1.1, r = 1 - k, x = sx + s * 2 * wide, [ex, ey] = P(b.tx, b.ty, 0.2);
+    return [r * r * x + 2 * r * k * x + k * k * ex, r * r * cy + 2 * r * k * (cy + (ey - cy) * 0.6) + k * k * ey];
   }
   let smoke = []; // clouds that swell and thin out
-  const cloud = (u, v, size, life) => { if (smoke.length < 420) smoke.push({ u, v, size, life, age: 0, du: (Math.random() - 0.5) * 0.25, dv: (Math.random() - 0.5) * 0.2 }); };
+  const cloud = (u, v, size, life) => { if (smoke.length < 600) smoke.push({ u, v, size, life, age: 0, du: (Math.random() - 0.5) * 0.25, dv: (Math.random() - 0.5) * 0.2 }); };
   function drawSmoke(c, dt) {
     for (const p of smoke) {
       p.age += dt; p.u += p.du * dt; p.v += p.dv * dt; const k = p.age / p.life; if (k >= 1) continue;
@@ -390,8 +397,8 @@
     const q = Math.min(1, b.age / b.flight), [u, v] = wayOf(b, q), [u1, v1] = wayOf(b, Math.max(0, q - 0.006)), [u2, v2] = wayOf(b, Math.min(1, q + 0.006)), turn = q < 0.01 ? -Math.PI / 2 : Math.atan2(v2 - v1, u2 - u1);
     const [fx, fy] = b.from, go = q * q, [su, sv] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go); oval(c, su, sv, 0.34, 0.13, 'rgba(84,34,96,.3)');
     // smoke all along the way since the last picture, let out at the tail
-    const tail = 0.62, tu = u - Math.cos(turn) * tail, tv = v - Math.sin(turn) * tail, [lu, lv] = b.trail, d = Math.hypot(tu - lu, tv - lv), n = Math.floor(d / 0.11);
-    for (let i = 1; i <= Math.min(n, 30); i++) cloud(lu + ((tu - lu) * i) / n, lv + ((tv - lv) * i) / n, 0.13 + Math.random() * 0.05, 0.85 + Math.random() * 0.35);
+    const tail = 0.62, tu = u - Math.cos(turn) * tail, tv = v - Math.sin(turn) * tail, [lu, lv] = b.trail, d = Math.hypot(tu - lu, tv - lv), n = Math.floor(d / 0.13);
+    for (let i = 1; i <= Math.min(n, 30); i++) cloud(lu + ((tu - lu) * i) / n, lv + ((tv - lv) * i) / n, 0.13 + Math.random() * 0.05, 1.4 + Math.random() * 0.4);
     if (n) b.trail = [tu, tv];
     c.save(); c.translate(u, v); c.rotate(turn); c.scale(1.7, 1.7);
     // the engine
