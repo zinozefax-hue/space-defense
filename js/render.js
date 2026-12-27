@@ -105,12 +105,19 @@
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   const TOWER = [-0.85, -2.6, 0.95, 0.7], TALL = [-0.85, -3.2, 0.95, 0.7];
 
-  // After a launch the silo is empty for a while, and then the next missile rises in it, just in time.
-  const deep = (w, kick) => { if (!w || kick > 60) return 0; const all = 1 / TD.engine.stats('guided', w.up).rate, k = 1 - w.wait / all; return w.wait <= 0 ? 0 : Math.round(10 * (1 - Math.max(0, Math.min(1, (k - 0.35) / 0.55)))); };
+  // The missiles leave the silo one by one. When all are gone the next ones rise in it, just in time.
+  function silo(w, kick) {
+    if (!w) return '1-0-0';
+    const { rate, more } = TD.engine.stats('guided', w.up), n = 1 + more;
+    if (w.left > 0) return `${n}-${Math.min(n, n - w.left)}-0`;
+    if (kick > 60 || w.wait <= 0) return `${n}-0-0`;
+    const begin = Math.max(0.35, Math.min(0.6 * more * rate, 0.5) + 0.05), k = (1 - w.wait * rate - begin) / (0.95 - begin);
+    return `${n}-0-${Math.round(10 * (1 - Math.max(0, Math.min(1, k))))}`;
+  }
   function drawTower(c, type, x, y, rank, kick, t, w) {
     const [u, v] = P(x, y, STAND), color = TD.towers[type].color;
     c.save(); c.translate(u, v);
-    const out = type === 'barrel' ? 2 + rank - (kick < 0.8 ? 1 : 0) : type === 'guided' ? deep(w, kick) : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, type === 'missile' || type === 'guided' ? TALL : TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
+    const out = type === 'barrel' ? 2 + rank - (kick < 0.8 ? 1 : 0) : type === 'guided' ? silo(w, kick) : type === 'missile' && kick < 0.3 ? volley(rank) : 0, paint = () => stamp(c, `${type}${rank}/${out}`, type === 'missile' || type === 'guided' ? TALL : TOWER, (k) => A.towers[type](k, rank, color, out)); // the missiles just fired are missing for a moment
     paint();
     if (type === 'barrel') {
       const busy = w && w.wait !== seen.get(w); if (w) seen.set(w, w.wait); // the wheel turns and the chimney smokes only while it works
@@ -361,27 +368,21 @@
       c.globalAlpha = 1;
     }
   }
-  // Its way, on the screen: slowly up from the silo, round a wide flat ellipse high in the air, over its top once more, and a dive onto the crowd.
-  const UP = 0.28, ROUND = 0.8, TALLNESS = 0.9; // when the round begins and ends (0..1), and half the height of the ellipse
+  // Its way, on the screen, like a real missile: straight up, slowly and then faster, over in one wide arc, and nose down onto the crowd.
   function plan(b) {
-    const [sx, sy] = P(...b.from, STAND + 0.6), [ex, ey] = P(b.tx, b.ty), left = -view.x / view.hw + 0.5, right = (view.w - view.x) / view.hw - 0.5;
-    let s = ex < sx ? -1 : 1; const room = (d) => (d < 0 ? sx - left : right - sx) / 2;
-    let wide = Math.max(2, Math.min(2.9, Math.abs(ex - sx) / 2)); // it comes out of the round above the crowd, when that is far enough
-    if (room(s) < wide && room(-s) > room(s)) s = -s;
-    wide = Math.max(1.3, Math.min(wide, room(s)));
-    const roof = -view.y / view.hw + TALLNESS + 0.45, cy = Math.min(Math.max(Math.min(sy - 4.5, ey - 3.4), roof), sy - 2.6, ey - 1.8); // stays in sight when there is room for it
-    const steps = [0]; for (let i = 1; i <= 90; i++) { const w = ((i - 0.5) / 90) * 3 * Math.PI; steps.push(steps[i - 1] + Math.hypot(wide * Math.sin(w), TALLNESS * Math.cos(w))); } // the length of the way, so it keeps an even speed
-    return { sx, sy, s, cy, wide, steps };
+    const [ox, oy] = A.siloSpot(b.of, b.slot), [sx, sy] = P(b.from[0] + ox, b.from[1] + oy, STAND + 0.55), [ex, ey] = P(b.tx, b.ty), left = -view.x / view.hw + 0.5, right = (view.w - view.x) / view.hw - 0.5, dx = ex - sx;
+    const s = dx < 0 ? -1 : 1, bow = s * Math.max(0, 3.4 - Math.abs(dx) * 0.7); // a crowd right below or above the tower: it swings out a little, so the arc is seen
+    const roof = -view.y / view.hw + 0.4, high = Math.max(3.4, Math.min(5.8, (Math.min(sy, ey) - roof) / 0.75)); // stays in sight when there is room for it
+    const at = b.plan = { sx, sy, up: Math.min(sy, ey) - high, x1: sx + dx * 0.04 + bow * 0.08, lean: Math.max(left - ex, Math.min(right - ex, bow * 1.25 - dx * 0.16)), steps: [0] };
+    for (let i = 1, p = [sx, sy]; i <= 60; i++) { const q = curveAt(b, i / 60); at.steps.push(at.steps[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); p = q; }
+  }
+  function curveAt(b, k) {
+    const { sx, sy, up, x1, lean } = b.plan, [ex, ey] = P(b.tx, b.ty, 0.2), r = 1 - k, mix = (a, m, o, e) => r * r * r * a + 3 * r * r * k * m + 3 * r * k * k * o + k * k * k * e;
+    return [mix(sx, x1, ex + lean, ex), mix(sy, up, up, ey)];
   }
   function wayOf(b, q) {
-    const { sx, sy, s, cy, wide, steps } = b.plan;
-    if (q < UP) return [sx, sy + (cy - sy) * (q / UP) ** 1.8];
-    if (q < ROUND) {
-      const far = ((q - UP) / (ROUND - UP)) * steps[90], i = Math.max(1, steps.findIndex((d) => d >= far)), a = ((i - 1 + (far - steps[i - 1]) / (steps[i] - steps[i - 1])) / 90) * 3 * Math.PI;
-      return [sx + s * wide * (1 - Math.cos(a)), cy - TALLNESS * Math.sin(a)];
-    }
-    const k = ((q - ROUND) / (1 - ROUND)) ** 1.1, r = 1 - k, x = sx + s * 2 * wide, [ex, ey] = P(b.tx, b.ty, 0.2);
-    return [r * r * x + 2 * r * k * x + k * k * ex, r * r * cy + 2 * r * k * (cy + (ey - cy) * 0.6) + k * k * ey];
+    const { steps } = b.plan, far = q ** 1.5 * steps[60], i = Math.max(1, steps.findIndex((d) => d >= far - 1e-9));
+    return curveAt(b, (i - 1 + (far - steps[i - 1]) / (steps[i] - steps[i - 1])) / 60);
   }
   let smoke = []; // clouds that swell and thin out
   const cloud = (u, v, size, life) => { if (smoke.length < 600) smoke.push({ u, v, size, life, age: 0, du: (Math.random() - 0.5) * 0.25, dv: (Math.random() - 0.5) * 0.2 }); };
@@ -393,19 +394,19 @@
     c.globalAlpha = 1; smoke = smoke.filter((p) => p.age < p.life);
   }
   function drawGuided(c, b, t) {
-    if (!b.plan) { b.plan = plan(b); b.trail = [b.plan.sx, b.plan.sy]; for (let i = 0; i < 12; i++) cloud(b.plan.sx + (Math.random() - 0.5) * 0.9, b.plan.sy + 0.05 + Math.random() * 0.25, 0.2 + Math.random() * 0.16, 1.2 + Math.random() * 0.6); }
-    const q = Math.min(1, b.age / b.flight), [u, v] = wayOf(b, q), [u1, v1] = wayOf(b, Math.max(0, q - 0.006)), [u2, v2] = wayOf(b, Math.min(1, q + 0.006)), turn = q < 0.01 ? -Math.PI / 2 : Math.atan2(v2 - v1, u2 - u1);
-    const [fx, fy] = b.from, go = q * q, [su, sv] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go); oval(c, su, sv, 0.34, 0.13, 'rgba(84,34,96,.3)');
+    if (!b.plan) { plan(b); b.trail = [b.plan.sx, b.plan.sy]; for (let i = 0; i < 9; i++) cloud(b.plan.sx + (Math.random() - 0.5) * 0.6, b.plan.sy + 0.05 + Math.random() * 0.2, 0.12 + Math.random() * 0.1, 1 + Math.random() * 0.5); }
+    const q = Math.min(1, b.age / b.flight), [u, v] = wayOf(b, q), [u1, v1] = wayOf(b, Math.max(0, q - 0.012)), [u2, v2] = wayOf(b, Math.min(1, q + 0.012)), turn = q < 0.03 ? -Math.PI / 2 : Math.atan2(v2 - v1, u2 - u1);
+    const [fx, fy] = b.from, go = q * q, [su, sv] = P(fx + (b.tx - fx) * go, fy + (b.ty - fy) * go); oval(c, su, sv, 0.2, 0.08, 'rgba(84,34,96,.3)');
     // smoke all along the way since the last picture, let out at the tail
-    const tail = 0.62, tu = u - Math.cos(turn) * tail, tv = v - Math.sin(turn) * tail, [lu, lv] = b.trail, d = Math.hypot(tu - lu, tv - lv), n = Math.floor(d / 0.13);
-    for (let i = 1; i <= Math.min(n, 30); i++) cloud(lu + ((tu - lu) * i) / n, lv + ((tv - lv) * i) / n, 0.13 + Math.random() * 0.05, 1.4 + Math.random() * 0.4);
+    const tail = 0.34, tu = u - Math.cos(turn) * tail, tv = v - Math.sin(turn) * tail, [lu, lv] = b.trail, d = Math.hypot(tu - lu, tv - lv), n = Math.floor(d / 0.085);
+    for (let i = 1; i <= Math.min(n, 30); i++) cloud(lu + ((tu - lu) * i) / n, lv + ((tv - lv) * i) / n, 0.07 + Math.random() * 0.03, 1 + Math.random() * 0.3);
     if (n) b.trail = [tu, tv];
-    c.save(); c.translate(u, v); c.rotate(turn); c.scale(1.7, 1.7);
+    c.save(); c.translate(u, v); c.rotate(turn); c.scale(0.92, 0.92);
     // the engine
     const fire = 0.34 + Math.random() * 0.16; c.save(); c.globalCompositeOperation = 'lighter'; oval(c, -0.42, 0, 0.26, 0.15, 'rgba(255,140,60,.35)'); c.restore();
     for (const [w, l, col] of [[0.075, 1, '#f2643d'], [0.055, 0.72, '#ffb545'], [0.03, 0.42, '#fffbe8']]) { c.beginPath(); c.moveTo(-0.34, -w); c.quadraticCurveTo(-0.34 - fire * l * 0.5, -w * 1.15, -0.34 - fire * l, 0); c.quadraticCurveTo(-0.34 - fire * l * 0.5, w * 1.15, -0.34, w); c.closePath(); c.fillStyle = col; c.fill(); }
     // it rolls around itself: the four fins and the little wings come and go
-    const roll = t * 5, fin = (x, long, wide, back) => { for (let i = 0; i < 4; i++) { const a = roll + i * 1.571, y = Math.sin(a), near = Math.cos(a); if (back !== near < 0) continue; poly(c, [[x, y * 0.06], [x + long, y * 0.06], [x + long * 0.35, y * wide], [x - long * 0.12, y * wide]], y < 0 ? '#5f8df0' : '#2c4ba6', 0.008); } };
+    const roll = t * 1.6 + b.slot, fin = (x, long, wide, back) => { for (let i = 0; i < 4; i++) { const a = roll + i * 1.571, y = Math.sin(a), near = Math.cos(a); if (back !== near < 0) continue; poly(c, [[x, y * 0.06], [x + long, y * 0.06], [x + long * 0.35, y * wide], [x - long * 0.12, y * wide]], y < 0 ? '#5f8df0' : '#2c4ba6', 0.008); } };
     fin(-0.33, 0.2, 0.2, true); fin(0.1, 0.1, 0.13, true);
     poly(c, [[-0.32, -0.05], [-0.37, -0.068], [-0.37, 0.068], [-0.32, 0.05]], '#3b2a4d', 0);
     const skin = (x0, x1, cols) => cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(x0, -0.075 + i * 0.0375, x1 - x0, 0.0385); });
@@ -422,7 +423,7 @@
     ring(c, u, v + 0.45, r * (0.3 + 0.95 * (1 - (1 - k) ** 3)), `rgba(255,241,230,${1 - k})`, 0.22 * (1 - k)); c.globalAlpha = 0.5 * fade; oval(c, u, v + 0.45, r * grow, r * grow * K, '#ff8a4c');
     c.globalAlpha = fade; const puff = (dx, dy, size, col) => oval(c, u + dx * r, v + dy * r - up, size * r * grow, size * r * grow * 0.86, col);
     const dark = k > 0.4 ? '#8a4a78' : '#d9432f'; puff(-0.36, 0.02, 0.36, dark); puff(0.36, 0.04, 0.36, dark); puff(0, -0.16, 0.5, dark); puff(-0.22, -0.04, 0.34, '#f2643d'); puff(0.24, -0.02, 0.33, '#f2643d'); puff(0, -0.18, 0.38 * (1 - k * 0.4), '#ffb545'); puff(0, -0.14, 0.26 * (1 - k), '#fff7ea');
-    if (k < 0.14) { c.globalAlpha = 1 - k / 0.14; oval(c, u, v, r * 1.1, r * 0.8, '#ffffff'); }
+    if (k < 0.14) { c.globalAlpha = 0.5 * (1 - k / 0.14); oval(c, u, v, r * 1.1, r * 0.8, '#ffffff'); }
   }
 
   // How long a barrel has been in the air. Between waves the rules stand still, but the throw is still seen to its end.

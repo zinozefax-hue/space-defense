@@ -200,6 +200,28 @@ test('the guided missile: only from the second world, costs 300 or more, and lan
   assert.equal(g.enemies[0], lead);
 });
 
+test('every extra guided missile is a whole one, and leaves by itself after the one before', () => {
+  const g = E.create(8);
+  g.money = 1e5;
+  const t = E.build(g, 'guided', ...TD.map.pads[0]);
+  E.upgrade(g, t, 'more');
+  E.upgrade(g, t, 'more');
+  const back = E.load({ ...E.save(g), towers: [{ type: 'guided', x: t.x, y: t.y, spent: 300, up: { power: 1, twin: 2 } }] });
+  assert.deepEqual([back.towers[0].up.power, back.towers[0].up.more], [1, 2], 'an older note called it a twin');
+  E.enter(8);
+  E.startWave(g);
+  g.queue = [...Array.from({ length: 40 }, (_, i) => ({ type: 'tank', at: i * 0.8 })), { type: 'grunt', at: 999 }];
+  const times = [], shots = new Set();
+  for (let i = 0; i < 60 * 60 && times.length < 6; i++) {
+    E.step(g, 1 / 60);
+    for (const s of g.shots) if (!shots.has(s)) { shots.add(s); times.push(i / 60); assert.equal(s.damage, TD.towers.guided.damage); }
+  }
+  const gaps = times.slice(1).map((x, i) => x - times[i]);
+  assert.equal(times.length, 6);
+  for (const i of [0, 1, 3, 4]) assert.ok(gaps[i] > 0.5 && gaps[i] < 0.8, 'one after the other: ' + gaps);
+  assert.ok(gaps[2] > 3, 'then the silo fills again: ' + gaps);
+});
+
 test('scenery never sits on the path', () => {
   for (let stage = 1; stage <= TD.stages.length; stage++) {
     E.create(stage);

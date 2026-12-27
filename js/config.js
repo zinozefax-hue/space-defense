@@ -47,11 +47,11 @@
       damage: 80, every: 6, splash: 0.9, range: 3, store: 4, // store = how many of its barrels can lie on the path at once
       tracks: ['power', 'make', 'blast', 'store', 'fire'],
     },
-    // One big missile at a time. It flies in a high arc to the thickest crowd, follows it, and blows up wide.
+    // It flies in a high arc to the thickest crowd, follows it, and blows up wide.
     guided: {
       name: 'טיל מונחה', about: 'טיל ענק למקבץ אויבים', color: '#3b67cf', cost: 300, world: 1, // from the second world on
-      damage: 170, rate: 0.17, range: 5, splash: 1.7, flight: 3, // flight = seconds in the air
-      tracks: ['power', 'rate', 'range', 'wide', 'twin'],
+      damage: 170, rate: 0.17, range: 5, splash: 1.7, flight: 2.4, // flight = seconds in the air
+      tracks: ['power', 'rate', 'range', 'wide', 'more'],
     },
   };
 
@@ -69,6 +69,7 @@
     blast: { name: 'רדיוס', price: 0.5, at: [0, 0.12, 0.24, 0.38, 0.52, 0.7], show: (v) => `פיצוץ ${(0.9 + v).toFixed(1)}` },
     wide: { name: 'רדיוס', price: 0.5, at: [0, 0.15, 0.3, 0.5, 0.7, 0.9], show: (v) => `פיצוץ ${(1.7 + v).toFixed(1)}` },
     twin: { name: 'טיל תאום', price: 0.7, at: [0, 0.2, 0.4, 0.6, 0.8, 1], show: (v) => `בעוצמה ${Math.round(v * 100)}%` },
+    more: { name: 'טיל נוסף', price: 1, at: [0, 1, 2, 3, 4, 5], show: (v) => `${1 + v} טילים` }, // each one is a whole missile of its own
     make: { name: 'קצב ייצור', price: 0.6, at: [1, 1.2, 1.45, 1.75, 2.1, 2.6], show: (v) => `כל ${(6 / v).toFixed(1)} שניות` },
     store: { name: 'כמות', price: 0.4, at: [0, 1, 2, 3, 4, 5], show: (v) => `עד ${4 + v} בשביל` },
     fire: { name: 'אש', price: 0.6, at: [0, 6, 12, 20, 30, 45], show: (v) => `${v} לשנייה` },

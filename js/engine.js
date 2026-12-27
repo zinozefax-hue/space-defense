@@ -51,7 +51,7 @@
     return {
       damage: t.damage * at('power'), rate: (t.rate || 0) * at('rate'), range: (t.range || 0) * (at('range') || 1),
       charge: at('beam'), splash: (t.splash || 0) + at('blast') + at('wide'),
-      split: at('split'), burn: at('burn'), weaken: at('weaken'), twin: at('twin'), jumps: (t.jumps || 0) + at('chain'), giant: at('giant'),
+      split: at('split'), burn: at('burn'), weaken: at('weaken'), twin: at('twin'), more: at('more'), jumps: (t.jumps || 0) + at('chain'), giant: at('giant'),
       every: t.every ? t.every / at('make') : 0, store: (t.store || 0) + at('store'), fire: at('fire'),
     };
   }
@@ -109,6 +109,7 @@
     g.wave++;
     g.status = 'wave';
     g.waveTime = 0;
+    for (const t of g.towers) t.left = 0;
     g.queue = [];
     for (const [type, count, gap, from] of TD.waves[g.wave - 1]) {
       for (let i = 0; i < count; i++) g.queue.push({ type, at: from + i * gap });
@@ -146,7 +147,7 @@
     const s = stats(t.type, t.up);
     const inRange = g.enemies.filter((e) => e.hp > 0 && near(e, t, s.range));
     if (!inRange.length) return false;
-    if (t.type === 'guided') launch(g, t, s, inRange);
+    if (t.type === 'guided') { launch(g, t, s, inRange, 0); t.left = s.more; t.next = gapOf(s); }
     else {
       // Tesla picks the toughest enemy, the others pick whoever is closest to the station.
       const better = t.type === 'tesla' ? (a, b) => b.hp - a.hp || b.dist - a.dist : (a, b) => b.dist - a.dist;
@@ -195,17 +196,15 @@
   }
 
   // ---- the guided missile: up in a high arc, and down on the thickest crowd it can reach
-  // The enemy with the most others around it; `not` = a place that already has a missile on its way.
-  function crowd(g, list, r, not) {
-    const free = not ? list.filter((e) => !near(e, not, r)) : list;
+  // The enemy with the most others around it; `taken` = places that already have a missile on its way.
+  function crowd(g, list, r, taken = []) {
+    const free = list.filter((e) => !taken.some((p) => near(e, p, r)));
     const worth = new Map(free.map((e) => [e, g.enemies.reduce((sum, o) => sum + (o.hp > 0 && near(o, e, r) ? 1 + Math.min(1, o.hp / 400) : 0), 0)]));
     return free.sort((a, b) => worth.get(b) - worth.get(a) || b.dist - a.dist)[0];
   }
-  function launch(g, t, s, inRange) {
-    const go = (target, damage) => g.shots.push({ kind: 'guided', from: [t.x, t.y], x: t.x, y: t.y, target, tx: target.x, ty: target.y, damage, splash: s.splash, age: 0, flight: TD.towers.guided.flight });
-    const first = crowd(g, inRange, s.splash);
-    go(first, s.damage);
-    if (s.twin) go(crowd(g, inRange, s.splash, first) || first, s.damage * s.twin);
+  function launch(g, t, s, inRange, slot) {
+    const target = crowd(g, inRange, s.splash, g.shots.filter((m) => m.kind === 'guided').map((m) => ({ x: m.tx, y: m.ty }))) || crowd(g, inRange, s.splash);
+    g.shots.push({ kind: 'guided', from: [t.x, t.y], slot, of: 1 + s.more, x: t.x, y: t.y, target, tx: target.x, ty: target.y, damage: s.damage, splash: s.splash, age: 0, flight: TD.towers.guided.flight });
     g.events.push({ type: 'guided', x: t.x, y: t.y });
   }
   function steer(g, m, dt) {
@@ -260,6 +259,18 @@
       g.events.push({ type: 'boom', kind: 'barrel', x: b.x, y: b.y, size: b.splash * 1.3, air: false });
     }
     g.barrels = g.barrels.filter((b) => !b.done);
+  }
+
+  // With more missiles in the silo they leave one after the other, each to a crowd of its own.
+  const gapOf = (s) => Math.min(0.6, 0.5 / s.rate / (s.more || 1));
+  function launchNext(g, t, dt) {
+    t.next -= dt;
+    if (t.next > 0) return;
+    const s = stats(t.type, t.up), inRange = g.enemies.filter((e) => e.hp > 0 && near(e, t, s.range));
+    if (!inRange.length) return; // waits for somebody to come
+    launch(g, t, s, inRange, s.more - t.left + 1);
+    t.left--;
+    t.next = gapOf(s);
   }
 
   function moveShots(g, dt) {
@@ -318,6 +329,7 @@
     for (const t of g.towers) {
       t.wait = Math.max(0, t.wait - dt);
       if (t.type === 'barrel') makeBarrels(g, t);
+      else if (t.left > 0) launchNext(g, t, dt);
       else if (t.wait === 0) fire(g, t);
     }
     moveShots(g, dt);
@@ -354,7 +366,7 @@
     for (const t of note.towers) {
       if (!TD.towers[t.type] || pathCells.has(`${t.x},${t.y}`) || blocked.has(`${t.x},${t.y}`) || towerAt(g, t.x, t.y)) return null;
       if (!canBuild(g, t.x, t.y)) { back += t.spent; continue; } // built before there were platforms: its whole price comes back
-      g.towers.push({ type: t.type, x: t.x, y: t.y, spent: t.spent, up: { ...t.up }, id: g.nextId++, wait: 0 });
+      g.towers.push({ type: t.type, x: t.x, y: t.y, spent: t.spent, up: Object.fromEntries(TD.towers[t.type].tracks.map((k) => [k, t.up[k] || (k === 'more' && t.up.twin) || 0])), id: g.nextId++, wait: 0 });
     }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
     return Object.assign(g, { money: note.money + back, lives: note.lives, passed: note.passed ?? config.startLives - note.lives, wave: note.wave }); // older notes did not count
