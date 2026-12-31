@@ -90,18 +90,24 @@
 
   // ---- ready-made pictures; box = [left, top, right, bottom] in cells
   // Tablets have little picture memory, so past ROOM pixels the ones unused for longest are let go.
-  const ROOM = 24e6;
+  const ROOM = 24e6, made = {}; // made = how many pictures of each kind were painted, and their pixels
   function picture(key, box, paint) {
     let p = pictures.get(key);
     if (p) { pictures.delete(key); pictures.set(key, p); } // most recently used goes last
     else {
       const s = bakedAt * view.ratio; p = document.createElement('canvas'); p.width = Math.ceil((box[2] - box[0]) * s) + 1; p.height = Math.ceil((box[3] - box[1]) * s) + 1;
       const c = p.getContext('2d'); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); p.span = [p.width / s, p.height / s]; pictures.set(key, p);
-      used += p.width * p.height;
+      used += p.width * p.height; const kind = key.replace(/[0-9,.|/-].*/, ''), n = (made[kind] ??= [0, 0]); n[0]++; n[1] += p.width * p.height;
       for (const [k, q] of pictures) { if (used <= ROOM || q === p) break; used -= q.width * q.height; q.width = q.height = 0; pictures.delete(k); }
     }
     return p;
   }
+  // How far each model really reaches [left, top, right, bottom]: no picture memory is wasted on empty margins.
+  const REACH = {
+    hero: [1.7, 2.9, 1.7, 0.55], grunt: [1.3, 2.7, 1.3, 0.6], scout: [1.4, 2.5, 1.4, 0.35], tank: [2.05, 2.5, 2.05, 0.7], crusher: [1.75, 3.25, 1.75, 0.75],
+    blob: [1.4, 2.6, 1.4, 0.7], mini: [1, 1.95, 1, 0.6], drone: [1.9, 2.2, 1.9, 0.35], manta: [1.45, 2.35, 1.45, 0.8], mothership: [1.95, 2.6, 1.95, 0.9],
+  };
+  const boxOf = (type, r) => { const [a, b, d, e] = REACH[type] ?? [2.7, 3.1, 2.7, 1.4]; return [-a * r, -b * r, d * r, e * r]; };
   const stamp = (c, key, box, paint) => { const p = picture(key, box, paint); c.drawImage(p, box[0], box[1], p.span[0], p.span[1]); };
   const ring = (c, x, y, r, col, w) => { c.beginPath(); c.ellipse(x, y, Math.max(0, r), Math.max(0, r * K), 0, 0, TAU); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
 
@@ -151,7 +157,7 @@
     knight.yaw = turnTo(knight.yaw ?? goal, goal, Math.min(1, dt * 12));
     const side = ((Math.round((knight.yaw / TAU) * TURNS) % TURNS) + TURNS) % TURNS, frame = Math.floor(((t * (walks ? 1.7 : 0.7)) % 1) * FRAMES), r = TD.hero.size * SIZE, art = A.hero(rank, aim, !walks), [u, v] = P(h.x, h.y);
     const glow = 0.5 + Math.sin(t * 4) * 0.12; oval(c, u, v + 0.1, 0.62, 0.62 * K, `rgba(80,200,255,${0.32 * glow})`); ring(c, u, v + 0.1, 0.55, `rgba(140,235,255,${glow})`, 0.05);
-    c.save(); c.translate(u, v + 0.12); stamp(c, `hero${rank}${+aim}${+walks}/${side}/${frame}`, [-2.7 * r, -3.1 * r, 2.7 * r, 1.4 * r], (k) => { k.scale(r, r); art.draw(k, (frame / FRAMES) * TAU, (side / TURNS) * TAU); }); c.restore();
+    c.save(); c.translate(u, v + 0.12); stamp(c, `hero${rank}${+aim}${+walks}/${side}/${frame}`, boxOf('hero', r), (k) => { k.scale(r, r); art.draw(k, (frame / FRAMES) * TAU, (side / TURNS) * TAU); }); c.restore();
     if (Math.sin(t * 7) > 0.35) { const a = Math.floor(t * 9) * 2.4, m = v - 0.6; sparkle(c, u + Math.cos(a) * 0.2, m, u + Math.cos(a) * 0.55, m + Math.sin(a) * 0.5, Math.floor(t * 20), 0.8, 0.3); } // little sparks run over his armor
   }
   // Thin streams from a to b that wriggle like snakes: they fan out on the way and end all over the enemy.
@@ -195,7 +201,7 @@
     const side = ((Math.round((heading / TAU) * TURNS) % TURNS) + TURNS) % TURNS, phase = t * (kind.air ? 1.2 : 0.75 + kind.speed * 0.6) + e.id * 0.37, frame = Math.floor((phase % 1) * FRAMES);
     const v = v0 - (kind.air ? LIFT + Math.sin(t * 2.6 + e.id) * 0.06 : 0) + (kind.air ? 0 : 0.12);
     c.save(); c.translate(u, v);
-    const box = [-2.7 * r, -3.1 * r, 2.7 * r, 1.4 * r], paint = () => stamp(c, `${e.type}/${side}/${frame}`, box, (k) => { k.scale(r, r); art.draw(k, (frame / FRAMES) * TAU, (side / TURNS) * TAU); });
+    const box = boxOf(e.type, r), paint = () => stamp(c, `${e.type}/${side}/${frame}`, box, (k) => { k.scale(r, r); art.draw(k, (frame / FRAMES) * TAU, (side / TURNS) * TAU); });
     paint(); if (e.hurt > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45; paint(); }
     c.restore();
     if (e.weak > 0) for (let i = 0; i < 4; i++) { const a = t * 5 + i * 1.57, x = u + Math.cos(a) * r * 1.05, y = v - r * 0.8 + Math.sin(a) * r * 0.45; poly(c, [[x, y - 0.08], [x + 0.06, y], [x, y + 0.08], [x - 0.06, y]], '#1f9c68', 0); }
@@ -339,7 +345,7 @@
   const bodyAt = (p) => { const [u, v] = P(p.x, p.y); return [u, v - (p.air ? LIFT + 0.35 : 0.45)]; };
   function addEffect(e) {
     if (e.type === 'hero') { const { x, y } = e.hands[0][0]; knight.kick = 0; knight.aim = 0.8; if (Math.hypot(x - e.x, y - e.y) > 0.1) knight.to = Math.atan2(y - e.y, x - e.x); knight.to ??= 0; effects.push({ ...e, age: 0, life: 0.62 + Math.max(...e.hands.map((h) => h.length)) * 0.07 }); return; }
-    if (e.type === 'storm') { effects.push({ ...e, age: 0, life: 0.7 }); return; }
+    if (e.type === 'storm') { knight.aim = 0.8; knight.to ??= knight.yaw ?? 0; effects.push({ ...e, age: 0, life: 0.8 }); return; }
     if (['laser', 'particle', 'missile', 'tesla', 'guided', 'lay'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
     if (e.type === 'guided') { const [u, v] = P(e.x, e.y, STAND + 0.5); burst(u, v, 14, ['#fff4f0', '#ffd978', '#e9d3e2'], 1.8, 0.2); }
     if (!LIFE[e.type] || effects.length > 160) return;
@@ -385,9 +391,9 @@
           path.forEach((p, n) => { const [bx, by] = bodyAt(p), age = e.age - n * 0.07; if (age > 0) { snakes(c, ax, ay, bx, by, n ? 3 : 8, Math.min(1, age / 0.09), e.age + i, Math.min(1, (e.life - e.age) / 0.2), i * 5 + n * 3 + 1); if (age > 0.09) { const r = 0.26 * (1 - k); oval(c, bx, by, r, r, 'rgba(120,225,255,.5)'); oval(c, bx, by, r * 0.45, r * 0.45, '#ffffff'); } } ax = bx; ay = by; });
         });
       }
-      else if (e.type === 'storm') { // lightning from the sky on everyone near him
+      else if (e.type === 'storm') { // streams burst out of both his hands to everyone around him
         const [gx, gy] = P(e.x, e.y); ring(c, gx, gy, 0.4 + k * 3, `rgba(140,235,255,${1 - k})`, 0.16 * (1 - k));
-        e.struck.forEach((p, i) => { const [bx, by] = bodyAt(p), age = e.age - (i % 6) * 0.04; if (age < 0) return; const a = Math.min(1, (e.life - e.age) / 0.35); strike(c, bx + 0.5, by - 4.2, bx, by, Math.min(1, age / 0.07), Math.floor(e.age * 14) + i * 17, a, 1.1, BLUE); oval(c, bx, by, 0.4 * a, 0.3 * a, 'rgba(190,245,255,.75)'); });
+        e.struck.forEach((p, i) => { const [bx, by] = bodyAt(p), age = e.age - (i % 6) * 0.04; if (age < 0) return; const a = Math.min(1, (e.life - e.age) / 0.35), [hx, hy] = onHero(e.by, A.heroHand(i % 2 ? 1 : -1)); snakes(c, hx, hy, bx, by, e.struck.length > 10 ? 4 : 7, Math.min(1, age / 0.12), e.age + i, a, i * 7 + 2); if (age > 0.12) oval(c, bx, by, 0.4 * a, 0.3 * a, 'rgba(190,245,255,.75)'); });
       }
       else if (e.type === 'zap') {
         const [gx, gy] = [u, v + (e.air ? LIFT : 0)]; if (e.air) bolt(c, gx, gy, u, v, 0.03, 1 - k, GREEN);
@@ -576,7 +582,7 @@
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
     drawFalling(c, g);
     drawTrails(c, g, dt); drawSmoke(c, dt); for (const b of g.shots) drawShot(c, b, t, g);
-    for (const e of effects) if (e.type === 'hero') e.by = g.hero;
+    for (const e of effects) if (e.type === 'hero' || e.type === 'storm') e.by = g.hero;
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }
 
@@ -594,5 +600,5 @@
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * 0.5, size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, heroAt, pathAt, px, draw, addEffect, clearEffects, icon };
+  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, heroAt, pathAt, px, draw, addEffect, clearEffects, icon, made };
 })();
