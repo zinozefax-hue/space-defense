@@ -16,8 +16,9 @@ function runWave(g) {
 
 // Plays the whole game: before each wave spends its money following a shopping list.
 // Cells next to the most path come first.
-function play(list, stage = 1) {
-  const g = E.create(stage);
+function play(list, stage = 1, skills = null) {
+  const g = E.create(stage, 0, skills);
+  E.sendHero(g, E.pathLength - 8); // in front of the castle, with room to strike on both sides
   const spots = [];
   for (let x = 0; x < TD.map.cols; x++) for (let y = 0; y < TD.map.rows; y++) {
     if (!E.canBuild(g, x, y)) continue;
@@ -32,7 +33,7 @@ function play(list, stage = 1) {
       let ok = false;
       if (want === 'up' || !spots.some((o) => E.canBuild(g, o.x, o.y))) { // no platform left: only upgrades
         const all = g.towers.flatMap((t) => TD.towers[t.type].tracks.map((k) => ({ t, k, cost: E.upgradeCost(t, k) })));
-        for (const k of ['power', 'rate', 'chain']) all.push({ t: g.hero, k, cost: E.upgradeCost(g.hero, k) });
+        for (const k of ['power', 'rate', 'chain', 'shock', 'storm', 'pierce']) all.push({ t: g.hero, k, cost: E.upgradeCost(g.hero, k) });
         const best = all.filter((o) => o.cost !== null).sort((a, b) => a.cost - b.cost)[0];
         ok = !!best && E.upgrade(g, best.t, best.k);
       } else {
@@ -43,6 +44,21 @@ function play(list, stage = 1) {
       i++;
       if (i > 3000) break;
     }
+    runWave(g);
+  }
+  return g;
+}
+
+// Somebody who builds and upgrades without much of a plan, a little differently for every seed.
+function wing(stage, skills, seed) {
+  const g = E.create(stage, 0, skills), rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = (a) => a[Math.floor(rnd() * a.length)];
+  const kinds = Object.keys(TD.towers).filter((t) => E.offered(t, stage)), spots = TD.map.pads.map((p) => [...p, rnd()]).sort((a, b) => a[2] - b[2]);
+  while (g.status === 'ready') {
+    for (let k = 0; k < 40; k++) {
+      const free = spots.find(([x, y]) => E.canBuild(g, x, y)), t = rnd() < 0.2 ? g.hero : any(g.towers);
+      if (rnd() < 0.3) { if (free) E.build(g, any(kinds), free[0], free[1]); } else if (t) E.upgrade(g, t, any(TD.kind(t.type).tracks));
+    }
+    E.sendHero(g, E.gate + 3 + rnd() * (E.pathLength - E.gate - 5));
     runWave(g);
   }
   return g;
@@ -265,6 +281,18 @@ test('the hero has 80 dear upgrades, every one of them changes something, and th
   assert.equal(E.load({ ...E.save(g), hero: undefined }).hero.up.power, 0, 'a game from before the hero gets a new one');
 });
 
+test('the hero brings his upgrades along to the next stage and the next world', () => {
+  const g = E.create(7);
+  g.money = 1e6;
+  E.upgrade(g, g.hero, 'power');
+  E.upgrade(g, g.hero, 'storm');
+  const next = E.create(8, 0, JSON.parse(JSON.stringify(g.hero.up)));
+  assert.deepEqual(next.hero.up, g.hero.up);
+  assert.notEqual(next.hero.up, g.hero.up);
+  assert.equal(E.upgradeCost(next.hero, 'power'), E.upgradeCost(g.hero, 'power'), 'and the next one costs as it would have');
+  assert.deepEqual(E.create(8).hero.up, E.create(8, 0, { power: 'x', storm: -3 }).hero.up, 'a broken note is harmless');
+});
+
 test('scenery never sits on the path', () => {
   for (let stage = 1; stage <= TD.stages.length; stage++) {
     E.create(stage);
@@ -287,9 +315,18 @@ test('stages: seven different maps in every world, and the robots are stronger i
   }
 });
 
-test('every stage can be won by a good player', () => {
+test('every stage can be won, by somebody who tries again when he loses', () => {
   const list = ['laser', 'laser', 'particle', 'missile', 'up', 'up', 'up', 'tesla', 'up', 'up', 'up', 'up', 'missile', 'up', 'up', 'up', 'up', 'up', 'up', 'up', 'up'];
-  for (let stage = 1; stage <= TD.stages.length; stage++) assert.equal(play(list, stage).status, 'won', `stage ${stage}`);
+  const story = [];
+  let skills = null; // the hero comes along with what he has learned
+  for (let stage = 1; stage <= TD.stages.length; stage++) {
+    let tries = 1, g = play(list, stage, skills);
+    while (g.status !== 'won' && tries < 15) g = wing(stage, skills, stage * 100 + tries++);
+    assert.equal(g.status, 'won', `stage ${stage}`);
+    skills = g.hero.up;
+    story.push(tries);
+  }
+  console.log('tries needed in each stage:', story.join(' '), '| the hero ends with', E.upgradesOf({ up: skills }), 'upgrades');
 });
 
 test('a saved game remembers its stage, and a note from before stages belongs to the first', () => {

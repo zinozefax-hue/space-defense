@@ -35,10 +35,11 @@
     return { x: s.ax + s.dx * k, y: s.ay + s.dy * k, dx: s.dx, dy: s.dy };
   }
 
-  function create(stage = 1, bonus = 0) {
+  // `skills` = the upgrades the hero brings along from the stages he has won
+  function create(stage = 1, bonus = 0, skills = null) {
     enter(stage);
     return {
-      hero: newHero(),
+      hero: newHero(undefined, skills),
       stage, money: config.startMoney + config.stageMoney * (stage - 1) + bonus, lives: config.startLives, passed: 0, // passed = enemies that got into the castle
       wave: 0, status: 'ready', // ready | wave | won | lost
       time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], barrels: [], events: [], nextId: 1,
@@ -46,8 +47,8 @@
   }
 
   // ---- the hero: walks on the path between his border and the castle, wherever the player sends him, and strikes by himself
-  function newHero(dist = pathLength - 2) {
-    return { type: 'hero', dist, goal: dist, ...pointAt(dist), up: Object.fromEntries(TD.hero.tracks.map((k) => [k, 0])), spent: 0, wait: 0, storm: TD.hero.stormEvery };
+  function newHero(dist = pathLength - 2, skills = null) {
+    return { type: 'hero', dist, goal: dist, ...pointAt(dist), up: Object.fromEntries(TD.hero.tracks.map((k) => [k, Math.max(0, Math.min(TD.hero.maxLevel, Math.floor(Number(skills && skills[k]) || 0)))])), spent: 0, wait: 0, storm: TD.hero.stormEvery };
   }
   function heroStats(up) {
     const h = TD.hero, at = (k) => h.track[k].at(up[k]);
@@ -428,9 +429,8 @@
       g.towers.push({ type: t.type, x: t.x, y: t.y, spent: t.spent, up: Object.fromEntries(TD.towers[t.type].tracks.map((k) => [k, t.up[k] || (k === 'more' && t.up.twin) || 0])), id: g.nextId++, wait: 0 });
     }
     if (note.hero) { // notes from before there was a hero get a new one
-      const h = (g.hero = newHero(Math.max(gate + 0.3, Math.min(pathLength - 0.7, note.hero.dist))));
+      const h = (g.hero = newHero(Math.max(gate + 0.3, Math.min(pathLength - 0.7, note.hero.dist)), note.hero.up));
       h.spent = note.hero.spent;
-      for (const k in h.up) h.up[k] = note.hero.up[k] || 0;
     }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
     return Object.assign(g, { money: note.money + back, lives: note.lives, passed: note.passed ?? config.startLives - note.lives, wave: note.wave }); // older notes did not count

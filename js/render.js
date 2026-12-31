@@ -154,6 +154,22 @@
     c.save(); c.translate(u, v + 0.12); stamp(c, `hero${rank}${+aim}${+walks}/${side}/${frame}`, [-2.7 * r, -3.1 * r, 2.7 * r, 1.4 * r], (k) => { k.scale(r, r); art.draw(k, (frame / FRAMES) * TAU, (side / TURNS) * TAU); }); c.restore();
     if (Math.sin(t * 7) > 0.35) { const a = Math.floor(t * 9) * 2.4, m = v - 0.6; sparkle(c, u + Math.cos(a) * 0.2, m, u + Math.cos(a) * 0.55, m + Math.sin(a) * 0.5, Math.floor(t * 20), 0.8, 0.3); } // little sparks run over his armor
   }
+  // Thin streams from a to b that wriggle like snakes: they fan out on the way and end all over the enemy.
+  function snakes(c, ax, ay, bx, by, count, reach, t, alpha, seed) {
+    const d = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / d, ny = (bx - ax) / d, n = Math.max(8, Math.round(d / 0.06)), wide = Math.min(0.55, 0.2 + d * 0.16);
+    c.beginPath();
+    for (let i = 0; i < count; i++) {
+      const place = count > 1 ? (i / (count - 1)) * 2 - 1 : 0, own = seed + i * 2.399, bends = 0.9 + (i % 3) * 0.22 + d * 0.2, swing = (0.1 + (i % 4) * 0.03) * Math.min(1, d), speed = 10 + (i % 3) * 3, ex = Math.cos(own * 1.7) * 0.17, ey = Math.sin(own * 2.3) * 0.26;
+      for (let j = 0; j <= n && j / n <= reach + 1e-6; j++) {
+        const k = j / n, body = Math.sin(Math.PI * Math.min(1, k * 1.05)) ** 0.8 || 0, off = place * wide * body + Math.sin(k * bends * TAU - t * speed + own) * swing * Math.min(1, k * 5) * (1 - k * 0.45);
+        const x = ax + (bx + ex - ax) * k + nx * off, y = ay + (by + ey - ay) * k + ny * off;
+        if (j) c.lineTo(x, y); else c.moveTo(x, y);
+      }
+    }
+    c.lineCap = c.lineJoin = 'round';
+    for (const [w, col, a] of [[0.11, '#1f8fff', 0.28], [0.05, '#1c86f5', 0.95], [0.02, '#e6fbff', 1]]) { c.globalAlpha = alpha * a; c.lineWidth = w; c.strokeStyle = col; c.stroke(); }
+    c.globalAlpha = 1;
+  }
   const sparkle = (c, ax, ay, bx, by, seed, alpha, size) => strike(c, ax, ay, bx, by, 1, seed, alpha, size, BLUE);
   // His border: two posts at the sides of the path, and a live wire between them. Enemies pass, he does not.
   function drawGate(c, t) {
@@ -322,7 +338,7 @@
   function burst(x, y, n, colors, speed, size) { for (let i = 0; i < n && bits.length < 240; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 1.1, age: 0, life: 0.35 + Math.random() * 0.45, size: size * (0.5 + Math.random()), color: colors[i % colors.length], spin: Math.random() * 6 }); } }
   const bodyAt = (p) => { const [u, v] = P(p.x, p.y); return [u, v - (p.air ? LIFT + 0.35 : 0.45)]; };
   function addEffect(e) {
-    if (e.type === 'hero') { const { x, y } = e.hands[0][0]; knight.kick = 0; knight.aim = 0.8; if (Math.hypot(x - e.x, y - e.y) > 0.1) knight.to = Math.atan2(y - e.y, x - e.x); knight.to ??= 0; effects.push({ ...e, age: 0, life: 0.26 + Math.max(...e.hands.map((h) => h.length)) * 0.05 }); return; }
+    if (e.type === 'hero') { const { x, y } = e.hands[0][0]; knight.kick = 0; knight.aim = 0.8; if (Math.hypot(x - e.x, y - e.y) > 0.1) knight.to = Math.atan2(y - e.y, x - e.x); knight.to ??= 0; effects.push({ ...e, age: 0, life: 0.62 + Math.max(...e.hands.map((h) => h.length)) * 0.07 }); return; }
     if (e.type === 'storm') { effects.push({ ...e, age: 0, life: 0.7 }); return; }
     if (['laser', 'particle', 'missile', 'tesla', 'guided', 'lay'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
     if (e.type === 'guided') { const [u, v] = P(e.x, e.y, STAND + 0.5); burst(u, v, 14, ['#fff4f0', '#ffd978', '#e9d3e2'], 1.8, 0.2); }
@@ -363,10 +379,10 @@
           ax = bx; ay = by;
         });
       }
-      else if (e.type === 'hero') { // a bolt from each hand, on from one enemy to the next
+      else if (e.type === 'hero') { // eight streams from each hand, and three go on to every further enemy
         e.hands.forEach((path, i) => {
           let [ax, ay] = onHero(e.by, A.heroHand(i ? 1 : -1)); oval(c, ax, ay, 0.24 * (1 - k), 0.24 * (1 - k), 'rgba(160,240,255,.8)');
-          path.forEach((p, n) => { const [bx, by] = bodyAt(p), age = e.age - n * 0.05; if (age > 0) { strike(c, ax, ay, bx, by, Math.min(1, age / 0.05), Math.floor(e.age * 18) + i * 13 + n * 31, Math.min(1, (e.life - e.age) / 0.14), n ? 0.75 : 1, BLUE); if (age > 0.05) { const r = 0.32 * (1 - k); oval(c, bx, by, r, r, 'rgba(120,225,255,.5)'); oval(c, bx, by, r * 0.45, r * 0.45, '#ffffff'); } } ax = bx; ay = by; });
+          path.forEach((p, n) => { const [bx, by] = bodyAt(p), age = e.age - n * 0.07; if (age > 0) { snakes(c, ax, ay, bx, by, n ? 3 : 8, Math.min(1, age / 0.09), e.age + i, Math.min(1, (e.life - e.age) / 0.2), i * 5 + n * 3 + 1); if (age > 0.09) { const r = 0.26 * (1 - k); oval(c, bx, by, r, r, 'rgba(120,225,255,.5)'); oval(c, bx, by, r * 0.45, r * 0.45, '#ffffff'); } } ax = bx; ay = by; });
         });
       }
       else if (e.type === 'storm') { // lightning from the sky on everyone near him

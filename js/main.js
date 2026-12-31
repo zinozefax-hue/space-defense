@@ -16,8 +16,12 @@
   const LAST = TD.stages.length;
   const reached = () => Math.min(LAST, read('td-stage') || (read('td-best') >= 20 ? 2 : 1)); // whoever won before there were stages has won the first
   const starsOf = () => read('td-stars') || {};
+  // The hero's upgrades. They are his for good once a stage is won with them; a stage that is lost or left gives back what he came with.
+  const skills = () => read('td-skills');
   function passed(stage, stars) {
     try {
+      const had = skills() || {}, now = game.hero.up;
+      localStorage.setItem('td-skills', JSON.stringify(Object.fromEntries(Object.keys(now).map((k) => [k, Math.max(now[k], had[k] || 0)]))));
       localStorage.setItem('td-stage', Math.max(reached(), Math.min(LAST, stage + 1)));
       localStorage.setItem('td-stars', JSON.stringify({ ...starsOf(), [stage]: Math.max(stars, starsOf()[stage] || 0) }));
     } catch { /* private window */ }
@@ -284,7 +288,7 @@
   function closeMenu() { hideMenu(); running = true; refresh(); }
   // Out of the play, to the opening screen with the worlds. What was saved waits there.
   function toWorlds() {
-    adopt(kept() || E.create(game.stage));
+    adopt(kept() || E.create(game.stage, 0, skills()));
     refresh();
     openSheet('intro');
   }
@@ -424,6 +428,7 @@
       else {
         const n = game.stage, more = n < LAST, world = more && TD.stages[n].world !== TD.stages[n - 1].world;
         parts.push(el('h1', '', T.won(n)), el('p', '', T.wonNote(TD.nameOf('mothership', n), game.lives)), el('p', 'best', E.stars(game) < 3 ? T.slipped(game.passed, more && TD.config.starBonus) : T.starBonus(game.passed, TD.config.starBonus, more)), el('p', world || !more ? 'best' : '', !more ? T.allDone : world ? T.nextWorld(TD.worlds[TD.stages[n].world]) : T.nextNote));
+        if (E.upgradesOf(game.hero)) parts.push(el('p', '', T.heroStays));
         parts.push(world ? button(T.fly, 'main', () => { openSheet('intro'); fly(TD.stages[n].world); }) : more ? button(T.next(n + 1), 'main', () => begin(n + 1)) : button(T.stages, 'main', () => openSheet('intro')), button(T.sameStage, 'second', restart));
       }
     }
@@ -479,7 +484,7 @@
   // Three stars in the stage before give extra money here.
   function begin(stage) {
     const bonus = starsOf()[stage - 1] === 3 ? TD.config.starBonus : 0;
-    forget(); adopt(E.create(stage, bonus)); closeSheet();
+    forget(); adopt(E.create(stage, bonus, skills())); closeSheet();
     const news = Object.values(TD.towers).find((t) => t.world && TD.stages.findIndex((s) => s.world === t.world) === stage - 1); // a tower that joins here
     if (bonus) toast(T.bonusGiven(bonus));
     if (news) setTimeout(() => toast(T.newTower(news.name)), bonus ? 1900 : 300);
@@ -540,7 +545,7 @@
   const stayAwake = async () => { try { if (!document.hidden && (!awake || awake.released)) awake = await navigator.wakeLock.request('screen'); } catch { /* not supported */ } };
   document.addEventListener('pointerup', stayAwake);
 
-  adopt(kept() || E.create(reached())); // the opening screen already shows the place where the play goes on
+  adopt(kept() || E.create(reached(), 0, skills())); // the opening screen already shows the place where the play goes on
   layout();
   refresh();
   openSheet(location.hash === '#tones' ? 'tones' : 'intro');
