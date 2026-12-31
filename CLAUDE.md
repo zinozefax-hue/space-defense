@@ -5,7 +5,7 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 
 - Open `index.html` in a browser to play. No packages and no build step; keep it opening by double-click (plain
   scripts, no ES modules).
-- `js/maps.js` the 14 stages and their maps · `js/config.js` every number and every on-screen word · `js/engine.js` the rules (no screen) · `js/art.js` fortress and towers · `js/creatures.js` the robots of the first world and `js/cosmic.js` the beings of the dark one, as 3D models · `js/render.js` puts it on screen ·
+- `js/maps.js` the 14 stages and their maps · `js/config.js` every number and every on-screen word · `js/engine.js` the rules (no screen) · `js/art.js` fortress and towers · `js/creatures.js` the robots of the first world and `js/cosmic.js` the beings of the dark one, as 3D models · `js/hero.js` the hero · `js/render.js` puts it on screen ·
   `js/main.js` taps, buttons, clock · `js/sound.js` sounds · `test/` run with `npm test`.
 
 ## Dad's rules for the game
@@ -47,3 +47,5 @@ as what changed in the game, and end with a `**בקיצור:**` line.
 - **Each world has enemies of its own** (Dad). World 2: deep-space beings of crystal, stone, fire and light (crystal warriors, comets, meteor golems, star keepers with three little stars, watchers, nebula wraiths, a crystal titan and a black hole). They have the numbers of the robots they stand in for; names in `COSMIC` in `config.js`.
 - The tesla lightning (Dad) must be easy to see and visibly pass from one enemy to the next: thick bright bolts, one jump after the other (`strike` and `HOP` in `render.js`).
 - **Stars** (Dad): 3 when no enemy or one got into the castle, 2 when two did, 1 for any other win. Winning a stage with 3 stars gives 150 extra money at the start of the next stage (`starBonus`).
+- **The hero** (Dad, 31.12.2026): "גיבור החשמל", a knight of electricity who shoots lightning from both hands (`js/hero.js` the model, `TD.hero` in `config.js`, `sendHero`/`heroStrike` in the engine). In every stage from the start, free. He walks only on the last third of the path before the castle (`reach`), up to a visible electric border he cannot cross. A tap on the path sends him there, a finger on him leads him along, a tap on him opens his upgrades: 8 tracks of 10 levels, dear, and always another one to buy (`dearer`). They belong to the stage, like the towers.
+- **Enemies are 15% stronger since 31.12.2026** (Dad: too weak; `hpScale`). The bosses have about the strength they had, with a bit more armor. In a simulation a careless player wins 20 to 50% of the games.

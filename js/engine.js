@@ -4,7 +4,7 @@
   const { config } = TD;
 
   // The ground of the current stage. Only one stage is in play at a time.
-  let map, segments, pathLength, pathCells, blocked, pads, place = 0;
+  let map, segments, pathLength, pathCells, blocked, pads, gate, place = 0;
   function enter(stage) {
     if (stage === place) return;
     place = stage;
@@ -22,6 +22,7 @@
       for (let k = 0; k <= length; k++) pathCells.add(`${ax + dx * k},${ay + dy * k}`);
       pathLength += length;
     }
+    gate = Math.floor(pathLength * (1 - TD.hero.reach)) + 0.5; // the hero's border, always between two cells
     pads = new Set(map.pads.map(([x, y]) => `${x},${y}`)); // towers stand only on these
     blocked = new Set([...map.decor, ...map.holes].map(([x, y]) => `${x},${y}`));
   }
@@ -37,10 +38,64 @@
   function create(stage = 1, bonus = 0) {
     enter(stage);
     return {
+      hero: newHero(),
       stage, money: config.startMoney + config.stageMoney * (stage - 1) + bonus, lives: config.startLives, passed: 0, // passed = enemies that got into the castle
       wave: 0, status: 'ready', // ready | wave | won | lost
       time: 0, waveTime: 0, queue: [], towers: [], enemies: [], shots: [], barrels: [], events: [], nextId: 1,
     };
+  }
+
+  // ---- the hero: walks on the path between his border and the castle, wherever the player sends him, and strikes by himself
+  function newHero(dist = pathLength - 2) {
+    return { type: 'hero', dist, goal: dist, ...pointAt(dist), up: Object.fromEntries(TD.hero.tracks.map((k) => [k, 0])), spent: 0, wait: 0, storm: TD.hero.stormEvery };
+  }
+  function heroStats(up) {
+    const h = TD.hero, at = (k) => h.track[k].at(up[k]);
+    return { damage: h.damage * at('power'), rate: h.rate * at('rate'), range: h.range * at('range'), jumps: at('chain'), shock: at('shock'), storm: at('storm'), pierce: at('pierce'), speed: h.speed * at('run') };
+  }
+  // Sends him to a place on the path; false = it is beyond his border, so he goes only up to it.
+  function sendHero(g, dist) {
+    if (isOver(g)) return false;
+    g.hero.goal = Math.max(gate + 0.3, Math.min(pathLength - 0.7, dist));
+    return dist >= gate;
+  }
+  function walkHero(g, dt) {
+    const h = g.hero, way = h.goal - h.dist;
+    if (!way) return;
+    const step = Math.min(Math.abs(way), heroStats(h.up).speed * dt), side = Math.sign(way);
+    h.dist = step === Math.abs(way) ? h.goal : h.dist + side * step;
+    const p = pointAt(h.dist);
+    Object.assign(h, { x: p.x, y: p.y, dx: p.dx * side, dy: p.dy * side });
+  }
+  function heroStrike(g, dt) {
+    const h = g.hero, s = heroStats(h.up), body = (e) => ({ x: e.x, y: e.y, air: !!TD.enemies[e.type].air });
+    h.wait = Math.max(0, h.wait - dt);
+    h.storm = Math.max(0, h.storm - dt);
+    if (h.wait && !(s.storm && !h.storm)) return;
+    const inRange = g.enemies.filter((e) => e.hp > 0 && !e.gone && near(e, h, s.range)).sort((a, b) => b.dist - a.dist);
+    if (!inRange.length) return;
+    if (s.storm && !h.storm) {
+      h.storm = TD.hero.stormEvery;
+      g.events.push({ type: 'storm', x: h.x, y: h.y, struck: inRange.map(body) });
+      for (const e of inRange) hit(g, e, s.storm, false, s.pierce);
+    }
+    if (h.wait) return;
+    // One bolt from each hand: to two different enemies, or both to the only one there is.
+    const taken = [], hands = [0, 1].map((i) => {
+      let at = inRange.filter((e) => e.hp > 0)[0] && (inRange.find((e) => e.hp > 0 && !taken.includes(e)) || inRange.find((e) => e.hp > 0)), power = s.damage;
+      const path = [];
+      for (let n = 0; at && n <= s.jumps; n++) {
+        taken.push(at); path.push(body(at));
+        if (s.shock) { at.slow = Math.max(at.slowLeft > 0 ? at.slow : 0, s.shock * (TD.enemies[at.type].boss ? 0.5 : 1)); at.slowLeft = 1.5; }
+        hit(g, at, power, false, s.pierce);
+        power *= TD.hero.jumpFade;
+        const from = at, far = (e) => (e.x - from.x) ** 2 + (e.y - from.y) ** 2;
+        at = g.enemies.filter((e) => e.hp > 0 && !e.gone && !taken.includes(e) && near(e, from, 1.6)).sort((a, b) => far(a) - far(b))[0];
+      }
+      return path;
+    });
+    g.events.push({ type: 'hero', x: h.x, y: h.y, hands: hands.filter((p) => p.length) });
+    h.wait += 1 / s.rate;
   }
 
   const NONE = {};
@@ -81,6 +136,7 @@
   // null = this track is already at its top level.
   function upgradeCost(t, track) {
     const level = t.up[track];
+    if (t.type === 'hero') return level >= TD.hero.maxLevel ? null : Math.round((TD.hero.track[track].cost * TD.hero.dearer ** level) / 5) * 5;
     if (level === undefined || level >= config.maxLevel) return null;
     return Math.round((TD.towers[t.type].cost * TD.tracks[track].price * TD.trackCost[level]) / 5) * 5;
   }
@@ -123,17 +179,17 @@
     const e = TD.enemies[type];
     const hp = Math.round(e.hp * config.hpScale(g.wave) * config.stageHp[g.stage - 1]);
     const id = g.nextId++;
-    const enemy = { id, type, hp, maxHp: hp, dist, weak: 0, weakLeft: 0, burn: 0, burnLeft: 0, call: e.callEvery || 0, hurt: 0, ...pointAt(dist) };
+    const enemy = { id, type, hp, maxHp: hp, dist, weak: 0, weakLeft: 0, burn: 0, burnLeft: 0, slow: 0, slowLeft: 0, call: e.callEvery || 0, hurt: 0, ...pointAt(dist) };
     g.enemies.push(enemy);
     if (e.boss) g.events.push({ type: 'boss', enemy: type });
   }
 
   // Fire goes through armor; everything else loses the armor's worth.
-  function hit(g, enemy, damage, isFire = false) {
+  function hit(g, enemy, damage, isFire = false, pierce = 0) { // pierce = the share of the armor that does not count
     if (enemy.hp <= 0) return;
     const kind = TD.enemies[enemy.type];
     const full = damage * (1 + enemy.weak);
-    enemy.hp -= isFire ? full : Math.max(1, full - kind.armor);
+    enemy.hp -= isFire ? full : Math.max(1, full - kind.armor * (1 - pierce));
     if (!isFire) enemy.hurt = 0.12;
     if (enemy.hp > 0) return;
     g.money += kind.reward;
@@ -301,7 +357,8 @@
         hit(g, e, e.burn * dt, true);
         if (e.hp <= 0) continue;
       } else e.burn = 0;
-      e.dist += kind.speed * dt;
+      e.slowLeft -= dt;
+      e.dist += kind.speed * (e.slowLeft > 0 ? 1 - e.slow : 1) * dt;
       Object.assign(e, pointAt(e.dist));
       if (kind.calls) {
         e.call -= dt;
@@ -320,6 +377,7 @@
   }
 
   function step(g, dt) {
+    if (!isOver(g)) walkHero(g, dt); // also between waves
     if (g.status !== 'wave') return;
     g.time += dt;
     g.waveTime += dt;
@@ -332,6 +390,7 @@
       else if (t.left > 0) launchNext(g, t, dt);
       else if (t.wait === 0) fire(g, t);
     }
+    heroStrike(g, dt);
     moveShots(g, dt);
     watchBarrels(g, dt);
     g.enemies = g.enemies.filter((e) => e.hp > 0);
@@ -356,7 +415,7 @@
   // Between waves the whole game fits in a small note, so closing the app loses nothing.
   function save(g) {
     if (g.status !== 'ready') return null;
-    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, passed: g.passed, wave: g.wave, towers: g.towers.map(({ type, x, y, up, spent }) => ({ type, x, y, up: { ...up }, spent })), barrels: g.barrels.map(({ dist, from, damage, splash, fire }) => ({ dist, from, damage, splash, fire })) };
+    return { v: 3, stage: g.stage, money: g.money, lives: g.lives, passed: g.passed, wave: g.wave, hero: { dist: g.hero.goal, up: { ...g.hero.up }, spent: g.hero.spent }, towers: g.towers.map(({ type, x, y, up, spent }) => ({ type, x, y, up: { ...up }, spent })), barrels: g.barrels.map(({ dist, from, damage, splash, fire }) => ({ dist, from, damage, splash, fire })) };
   }
   function load(note) {
     const stage = (note && note.stage) || 1; // notes from before there were stages belong to the first
@@ -368,11 +427,16 @@
       if (!canBuild(g, t.x, t.y)) { back += t.spent; continue; } // built before there were platforms: its whole price comes back
       g.towers.push({ type: t.type, x: t.x, y: t.y, spent: t.spent, up: Object.fromEntries(TD.towers[t.type].tracks.map((k) => [k, t.up[k] || (k === 'more' && t.up.twin) || 0])), id: g.nextId++, wait: 0 });
     }
+    if (note.hero) { // notes from before there was a hero get a new one
+      const h = (g.hero = newHero(Math.max(gate + 0.3, Math.min(pathLength - 0.7, note.hero.dist))));
+      h.spent = note.hero.spent;
+      for (const k in h.up) h.up[k] = note.hero.up[k] || 0;
+    }
     g.barrels = (note.barrels || []).map((b) => { const { x, y } = pointAt(b.dist); return { ...b, x, y, age: 1 }; });
     return Object.assign(g, { money: note.money + back, lives: note.lives, passed: note.passed ?? config.startLives - note.lives, wave: note.wave }); // older notes did not count
   }
 
   const stars = (g) => (g.status !== 'won' ? 0 : g.passed <= config.threeStars ? 3 : g.passed <= config.twoStars ? 2 : 1);
 
-  TD.engine = { get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, offered, barrelsOf, TOSS, stars, pointAt };
+  TD.engine = { get gate() { return gate; }, sendHero, heroStats, get blocked() { return blocked; }, get pathLength() { return pathLength; }, get pathCells() { return pathCells; }, enter, create, save, load, step, build, upgrade, sell, startWave, canBuild, towerAt, stats, upgradesOf, upgradeCost, sellValue, offered, barrelsOf, TOSS, stars, pointAt };
 })();

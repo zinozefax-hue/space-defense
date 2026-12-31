@@ -65,7 +65,7 @@
     view.x = sx - (sx - view.x) * k; view.y = sy - (sy - view.y) * k; view.hw = hw; movedAt = performance.now(); clampCamera();
   }
 
-  const height = (x, y) => (TD.engine.pathCells.has(`${x},${y}`) ? 0 : WALL);
+  const height = (x, y) => (TD.engine.pathCells.has(`${Math.round(x)},${Math.round(y)}`) ? 0 : WALL);
   function px(x, y) { const [a, b] = P(x, y, height(x, y)); return [view.x + a * view.hw, view.y + b * view.hw]; }
   function cellAt(sx, sy) {
     const a = (sx - view.x) / view.hw, b = (sy - view.y) / view.hw;
@@ -78,6 +78,15 @@
     const a = (sx - view.x) / view.hw, b = (sy - view.y) / view.hw;
     return g.towers.filter((t) => { const [x, y] = P(t.x, t.y, STAND); return Math.abs(a - x) < 0.48 && b < y + 0.3 && b > y - A.HEAD[t.type](grown(t)) * Z; }).sort((p, q) => q.x + q.y - p.x - p.y)[0];
   }
+
+  // The point of the path nearest to a point on the screen
+  function pathAt(sx, sy) {
+    const a = (sx - view.x) / view.hw, sum = (sy - view.y) / view.hw / K, x = (sum + a) / 2, y = (sum - a) / 2, E = TD.engine;
+    let best = null;
+    for (let d = 0; d <= E.pathLength; d += 0.1) { const p = E.pointAt(d), far = Math.hypot(p.x - x, p.y - y); if (!best || far < best.far) best = { dist: d, x: p.x, y: p.y, far }; }
+    return best;
+  }
+  function heroAt(g, sx, sy) { const [u, v] = P(g.hero.x, g.hero.y), a = (sx - view.x) / view.hw - u, b = (sy - view.y) / view.hw - v, most = Math.max(0.42, 22 / view.hw); return Math.abs(a) < most && b < 0.3 && b > -1.5; }
 
   // ---- ready-made pictures; box = [left, top, right, bottom] in cells
   // Tablets have little picture memory, so past ROOM pixels the ones unused for longest are let go.
@@ -130,6 +139,40 @@
     c.restore();
   }
 
+  // ---- the hero, his border and his lightning
+  const BLUE = [[0.3, '#1f8fff', 0.3], [0.14, '#1673f0', 0.9], [0.085, '#8fe9ff', 1], [0.04, '#ffffff', 1]];
+  const knight = { yaw: null, kick: 9, aim: 0 };
+  const heroRank = (h) => { const n = TD.engine.upgradesOf(h); return n >= 30 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; };
+  // Where on the screen a point of his model is
+  function onHero(h, [x, y, z]) { const r = TD.hero.size * SIZE, co = Math.cos(knight.yaw || 0), si = Math.sin(knight.yaw || 0), S = A.robotParts.S, a = x * co - y * si, b = x * si + y * co, [u, v] = P(h.x, h.y); return [u + (a - b) * S * r, v + 0.12 + ((a + b) * K - z * A.robotParts.UP) * S * r]; }
+  function drawHero(c, h, t, dt) {
+    knight.kick += dt; knight.aim -= dt;
+    const walks = h.dist !== h.goal, aim = knight.aim > 0, rank = heroRank(h), goal = aim ? knight.to : Math.atan2(h.dy, h.dx);
+    knight.yaw = turnTo(knight.yaw ?? goal, goal, Math.min(1, dt * 12));
+    const side = ((Math.round((knight.yaw / TAU) * TURNS) % TURNS) + TURNS) % TURNS, frame = Math.floor(((t * (walks ? 1.7 : 0.7)) % 1) * FRAMES), r = TD.hero.size * SIZE, art = A.hero(rank, aim, !walks), [u, v] = P(h.x, h.y);
+    const glow = 0.5 + Math.sin(t * 4) * 0.12; oval(c, u, v + 0.1, 0.62, 0.62 * K, `rgba(80,200,255,${0.32 * glow})`); ring(c, u, v + 0.1, 0.55, `rgba(140,235,255,${glow})`, 0.05);
+    c.save(); c.translate(u, v + 0.12); stamp(c, `hero${rank}${+aim}${+walks}/${side}/${frame}`, [-2.7 * r, -3.1 * r, 2.7 * r, 1.4 * r], (k) => { k.scale(r, r); art.draw(k, (frame / FRAMES) * TAU, (side / TURNS) * TAU); }); c.restore();
+    if (Math.sin(t * 7) > 0.35) { const a = Math.floor(t * 9) * 2.4, m = v - 0.6; sparkle(c, u + Math.cos(a) * 0.2, m, u + Math.cos(a) * 0.55, m + Math.sin(a) * 0.5, Math.floor(t * 20), 0.8, 0.3); } // little sparks run over his armor
+  }
+  const sparkle = (c, ax, ay, bx, by, seed, alpha, size) => strike(c, ax, ay, bx, by, 1, seed, alpha, size, BLUE);
+  // His border: two posts at the sides of the path, and a live wire between them. Enemies pass, he does not.
+  function drawGate(c, t) {
+    const p = TD.engine.pointAt(TD.engine.gate), nx = -p.dy * 0.44, ny = p.dx * 0.44, post = (k) => {
+      const [u, v] = P(p.x + nx * k, p.y + ny * k), top = v - 0.62; oval(c, u + 0.08, v + 0.03, 0.15, 0.07, 'rgba(84,34,96,.3)');
+      poly(c, [[u - 0.09, v], [u - 0.055, top], [u, top], [u, v + 0.05]], '#4b64c8', 0); poly(c, [[u, v + 0.05], [u, top], [u + 0.055, top], [u + 0.09, v]], '#25327e', 0); for (const q of [0.25, 0.5]) line(c, [[u - 0.09, v - q], [u + 0.09, v - q]], 0.05, '#ffc93c');
+      oval(c, u, top - 0.05, 0.11, 0.11, '#2bb8f0'); oval(c, u - 0.02, top - 0.07, 0.06, 0.06, '#eaffff'); return [u, top - 0.05];
+    };
+    const [a, b] = [-1, 1].map(post), beat = Math.floor(t * 9);
+    line(c, [P(p.x - nx, p.y - ny), P(p.x + nx, p.y + ny)], 0.05, 'rgba(89,230,255,.55)'); sparkle(c, ...a, ...b, beat, 0.85, 0.42); sparkle(c, a[0], a[1] + 0.3, b[0], b[1] + 0.3, beat + 7, 0.55, 0.3);
+  }
+  // Where he can go, lit up while he is chosen or on his way
+  function drawZone(c, h, t, strong) {
+    const E = TD.engine; c.globalAlpha = strong ? 1 : 0.6;
+    if (strong) for (let d = E.gate + 0.3; d < E.pathLength - 0.6; d += 0.5) { const q = E.pointAt(d), [u, v] = P(q.x, q.y), s = 0.09 + 0.03 * Math.sin(t * 5 - d); oval(c, u, v, s, s * K, 'rgba(120,225,255,.9)'); }
+    if (h.goal !== h.dist) { const q = E.pointAt(h.goal), [u, v] = P(q.x, q.y), s = 0.34 + 0.05 * Math.sin(t * 9); oval(c, u, v, s, s * K, 'rgba(80,200,255,.35)'); ring(c, u, v, s, '#dffaff', 0.06); ring(c, u, v, s * 0.5, '#59e6ff', 0.05); }
+    c.globalAlpha = 1;
+  }
+
   function drawEnemy(c, e, t, dt) {
     const kind = TD.enemies[e.type], art = A.creatures[e.type], r = kind.size * SIZE, [u, v0] = P(e.x, e.y);
     const goal = Math.atan2(e.dy, e.dx), heading = turnTo(headings.get(e) ?? goal, goal, Math.min(1, dt * 9)); headings.set(e, heading); // turns smoothly at corners
@@ -141,6 +184,7 @@
     c.restore();
     if (e.weak > 0) for (let i = 0; i < 4; i++) { const a = t * 5 + i * 1.57, x = u + Math.cos(a) * r * 1.05, y = v - r * 0.8 + Math.sin(a) * r * 0.45; poly(c, [[x, y - 0.08], [x + 0.06, y], [x, y + 0.08], [x - 0.06, y]], '#1f9c68', 0); }
     if (e.burn > 0 && e.burnLeft > 0) for (let i = 0; i < 4; i++) { const k = (t * 2 + i / 4) % 1, q = r * 0.34 * (1 - k), x = u + Math.sin(i * 2.4 + t * 4) * r * 0.6, y = v - r * 0.5 - k * r * 1.5; poly(c, [[x, y - q * 1.7], [x + q, y], [x, y + q * 0.8], [x - q, y]], i % 2 ? '#ffc845' : '#f2643d', 0); }
+    if (e.slowLeft > 0 && e.slow > 0) { const n = Math.floor(t * 12) + e.id; sparkle(c, u - r * 0.8, v - r * 0.5, u + r * 0.8, v - r * 1.2, n, 0.85, 0.4); sparkle(c, u + r * 0.6, v - r * 0.2, u - r * 0.5, v - r * 1.5, n + 5, 0.7, 0.3); } // shocked
     chip(e, kind, r, heading);
     if (e.hp < e.maxHp) {
       const k = Math.max(0, e.hp / e.maxHp), w = Math.max(0.6, r * 1.25), h = Math.max(0.085, 3  / view.hw), y = v - art.top * r - 0.22;
@@ -227,19 +271,19 @@
   }
 
   // One bright bolt of the tesla tower from a to b, drawn as far as `reach` (0..1). It keeps its shape for a moment, so the eye can follow it.
-  const HOP = 0.075;
-  function strike(c, ax, ay, bx, by, reach, seed, alpha, size) {
+  const HOP = 0.075, PURPLE = [[0.34, '#7a3ff0', 0.3], [0.17, '#5a22d0', 0.9], [0.105, '#c9a8ff', 1], [0.05, '#ffffff', 1]];
+  function strike(c, ax, ay, bx, by, reach, seed, alpha, size, paints = PURPLE) {
     const d = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(3, Math.round(d / 0.26)), rnd = (i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v) - 0.5; }, pts = [[ax, ay]];
     for (let i = 1; i <= n && i / n <= reach + 1e-6; i++) { const k = i / n, off = i === n ? 0 : rnd(i) * Math.min(0.5, d * 0.45); pts.push([ax + (bx - ax) * k - ((by - ay) / d) * off, ay + (by - ay) * k + ((bx - ax) / d) * off]); }
     if (pts.length < 2) pts.push([ax + (bx - ax) * reach, ay + (by - ay) * reach]);
-    for (const [w, col, a] of [[0.34, '#7a3ff0', 0.3], [0.17, '#5a22d0', 0.9], [0.105, '#c9a8ff', 1], [0.05, '#ffffff', 1]]) { c.globalAlpha = alpha * a; line(c, pts, w * size, col); }
+    for (const [w, col, a] of paints) { c.globalAlpha = alpha * a; line(c, pts, w * size, col); }
     c.globalAlpha = 1;
   }
 
   // ---- short-lived things, all in flat shapes
   let effects = [], bits = [], stains = [];
   const LIFE = { laser: 0.11, zap: 0.26, tesla: 0.24, boom: 0.42, kill: 0.85, build: 0.45, upgrade: 0.55, sell: 0.4, leak: 0.7 };
-  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; trails = []; smoke = []; }
+  function clearEffects() { effects = []; bits = []; stains = []; wreck = []; trails = []; smoke = []; knight.yaw = null; knight.aim = 0; }
 
   // ---- robots falling apart: their own parts fly off, tumble, bounce on the stone and are gone after a moment
   const PARTS = A.robotParts, health = new WeakMap(), MOST = 120;
@@ -278,6 +322,8 @@
   function burst(x, y, n, colors, speed, size) { for (let i = 0; i < n && bits.length < 240; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 1.1, age: 0, life: 0.35 + Math.random() * 0.45, size: size * (0.5 + Math.random()), color: colors[i % colors.length], spin: Math.random() * 6 }); } }
   const bodyAt = (p) => { const [u, v] = P(p.x, p.y); return [u, v - (p.air ? LIFT + 0.35 : 0.45)]; };
   function addEffect(e) {
+    if (e.type === 'hero') { const { x, y } = e.hands[0][0]; knight.kick = 0; knight.aim = 0.8; if (Math.hypot(x - e.x, y - e.y) > 0.1) knight.to = Math.atan2(y - e.y, x - e.x); knight.to ??= 0; effects.push({ ...e, age: 0, life: 0.26 + Math.max(...e.hands.map((h) => h.length)) * 0.05 }); return; }
+    if (e.type === 'storm') { effects.push({ ...e, age: 0, life: 0.7 }); return; }
     if (['laser', 'particle', 'missile', 'tesla', 'guided', 'lay'].includes(e.type)) kicks.set(e.from ? `${e.from.x},${e.from.y}` : `${e.x},${e.y}`, 0);
     if (e.type === 'guided') { const [u, v] = P(e.x, e.y, STAND + 0.5); burst(u, v, 14, ['#fff4f0', '#ffd978', '#e9d3e2'], 1.8, 0.2); }
     if (!LIFE[e.type] || effects.length > 160) return;
@@ -316,6 +362,16 @@
           }
           ax = bx; ay = by;
         });
+      }
+      else if (e.type === 'hero') { // a bolt from each hand, on from one enemy to the next
+        e.hands.forEach((path, i) => {
+          let [ax, ay] = onHero(e.by, A.heroHand(i ? 1 : -1)); oval(c, ax, ay, 0.24 * (1 - k), 0.24 * (1 - k), 'rgba(160,240,255,.8)');
+          path.forEach((p, n) => { const [bx, by] = bodyAt(p), age = e.age - n * 0.05; if (age > 0) { strike(c, ax, ay, bx, by, Math.min(1, age / 0.05), Math.floor(e.age * 18) + i * 13 + n * 31, Math.min(1, (e.life - e.age) / 0.14), n ? 0.75 : 1, BLUE); if (age > 0.05) { const r = 0.32 * (1 - k); oval(c, bx, by, r, r, 'rgba(120,225,255,.5)'); oval(c, bx, by, r * 0.45, r * 0.45, '#ffffff'); } } ax = bx; ay = by; });
+        });
+      }
+      else if (e.type === 'storm') { // lightning from the sky on everyone near him
+        const [gx, gy] = P(e.x, e.y); ring(c, gx, gy, 0.4 + k * 3, `rgba(140,235,255,${1 - k})`, 0.16 * (1 - k));
+        e.struck.forEach((p, i) => { const [bx, by] = bodyAt(p), age = e.age - (i % 6) * 0.04; if (age < 0) return; const a = Math.min(1, (e.life - e.age) / 0.35); strike(c, bx + 0.5, by - 4.2, bx, by, Math.min(1, age / 0.07), Math.floor(e.age * 14) + i * 17, a, 1.1, BLUE); oval(c, bx, by, 0.4 * a, 0.3 * a, 'rgba(190,245,255,.75)'); });
       }
       else if (e.type === 'zap') {
         const [gx, gy] = [u, v + (e.air ? LIFT : 0)]; if (e.air) bolt(c, gx, gy, u, v, 0.03, 1 - k, GREEN);
@@ -467,7 +523,8 @@
     for (const d of stains) { d.age += dt; c.globalAlpha = Math.max(0, 0.3 * (1 - d.age / d.life)); oval(c, d.u, d.v, d.r, d.r * K, d.color); } c.globalAlpha = 1; stains = stains.filter((d) => d.age < d.life);
     if (ui.picked) for (let x = 0; x < map.cols; x++) for (let y = 0; y < map.rows; y++) if (E.canBuild(g, x, y)) { poly(c, tile(x, y, 0.4), 'rgba(255,255,255,.62)', 0); poly(c, tile(x, y, 0.33), 'rgba(120,205,200,.6)', 0); }
     drawNets(c, g, dt); drawAims(c, g, t);
-    if (ui.selected && TD.towers[ui.selected.type].range) drawRange(c, ui.selected.x, ui.selected.y, E.stats(ui.selected.type, ui.selected.up).range, TD.towers[ui.selected.type].color);
+    drawZone(c, g.hero, t, ui.selected === g.hero || !!ui.lead);
+    if (ui.selected && TD.kind(ui.selected.type).range) drawRange(c, ui.selected.x, ui.selected.y, (ui.selected === g.hero ? E.heroStats(g.hero.up) : E.stats(ui.selected.type, ui.selected.up)).range, TD.kind(ui.selected.type).color);
     const ghost = ui.picked && ui.hover && ui.hover.x >= 0 && ui.hover.y >= 0 && ui.hover.x < map.cols && ui.hover.y < map.rows ? ui.hover : null, ok = ghost && E.canBuild(g, ghost.x, ghost.y);
     if (ghost && ok && TD.towers[ui.picked].range) drawRange(c, ghost.x, ghost.y, TD.towers[ui.picked].range, TD.towers[ui.picked].color);
     if (ghost && !ok) { const z = STAND - height(ghost.x, ghost.y); c.save(); c.translate(0, z * Z); poly(c, tile(ghost.x, ghost.y, 0.46), 'rgba(214,30,70,.55)', 0); c.restore(); }
@@ -497,11 +554,13 @@
       oval(c, u + 0.16, v + 0.15, 0.36, 0.13, 'rgba(84,34,96,.3)'); A.keg(c, b.x + 0.1, b.y + 0.1, 0, 2.7);
       if ((t * 1.6 + b.dist) % 1 < 0.5) { const [a, d] = P(b.x + 0.1, b.y + 0.1, 0.56); oval(c, a, d, 0.08, 0.08, '#fff1b8'); oval(c, a, d, 0.047, 0.047, '#ff5f3c'); }
     }]);
+    const post = E.pointAt(E.gate); list.push([post.x + post.y - 0.05, () => drawGate(c, t)], [g.hero.x + g.hero.y + 0.02, () => drawHero(c, g.hero, t, dt)]);
     for (const e of g.enemies) list.push([e.x + e.y + (TD.enemies[e.type].air ? 1.2 : 0), () => drawEnemy(c, e, t, dt)]);
     movePieces(dt); for (const w of wreck) list.push([w.x + w.y + Math.max(0, w.z) * 0.8, () => drawPiece(c, w)]);
     list.sort((a, b) => a[0] - b[0]).forEach((item) => item[1]());
     drawFalling(c, g);
     drawTrails(c, g, dt); drawSmoke(c, dt); for (const b of g.shots) drawShot(c, b, t, g);
+    for (const e of effects) if (e.type === 'hero') e.by = g.hero;
     const texts = drawEffects(c, dt);
     if (ghost && ok) { c.globalAlpha = 0.8; drawTower(c, ui.picked, ghost.x, ghost.y, 0, 9, 0); c.globalAlpha = 1; }
 
@@ -519,5 +578,5 @@
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * 0.5, size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, px, draw, addEffect, clearEffects, icon };
+  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, heroAt, pathAt, px, draw, addEffect, clearEffects, icon };
 })();

@@ -3,7 +3,7 @@
   const { engine: E, render: R, sound: S, text: T } = TD;
   const $ = (id) => document.getElementById(id);
   const canvas = $('field');
-  const ui = { picked: null, selected: null, hover: null };
+  const ui = { picked: null, selected: null, hover: null, lead: null };
   let game = E.create();
   let running = false; // false while a full-screen panel is open
   let speed = 1;
@@ -32,11 +32,11 @@
   const kept = () => { try { const g = E.load(JSON.parse(localStorage.getItem('td-game'))); return g && (g.wave || g.towers.length) ? g : null; } catch { return null; } finally { E.enter(game.stage); } };
 
   let toastTimer;
-  function toast(message) {
+  function toast(message, long = 1700) {
     $('toast').textContent = message;
     $('toast').classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('toast').classList.remove('on'), 1700);
+    toastTimer = setTimeout(() => $('toast').classList.remove('on'), long);
   }
 
   // ---- bottom bar
@@ -69,12 +69,13 @@
     ui.picked = null;
     ui.hover = null;
     if (tower) { $('toast').classList.remove('on'); $('ring').classList.add('opening'); buildRing(); }
-    if (tower) { const at = getComputedStyle($('ring')), n = (v) => parseFloat(at.getPropertyValue(v)); R.focus(tower, n('--rx') * 0.87 + n('--w') / 2 + 8, n('--ry') + n('--h') / 2 + 8); } else R.focus(null);
+    if (tower) { const at = getComputedStyle($('ring')), n = (v) => parseFloat(at.getPropertyValue(v)); R.focus(tower, n('--rx') * (tower === game.hero ? 1 : 0.87) + n('--w') / 2 + 8, n('--ry') + n('--h') / 2 + 8); } else R.focus(null);
     refresh();
   }
 
   // The three basic tracks show "now ← next"; a special trick shows what the next level gives.
   function trackValue(type, track, level) {
+    if (type === 'hero') { const h = TD.hero.track[track]; return h.show(h.at(Math.min(level + 1, TD.hero.maxLevel))); }
     const { at, show } = TD.tracks[track];
     const next = Math.min(level + 1, TD.config.maxLevel);
     if (show) return show(at[next]);
@@ -86,24 +87,29 @@
 
   // The upgrades stand in a ring around the tower itself: five of them, and selling at the bottom.
   function buildRing() {
-    const t = ui.selected, kind = TD.towers[t.type], ring = $('ring');
+    const t = ui.selected, kind = TD.kind(t.type), hero = t.type === 'hero', most = hero ? TD.hero.maxLevel : TD.config.maxLevel, ring = $('ring');
+    ring.classList.toggle('hero', hero);
     ring.hidden = false; // so its size can be measured
-    ring.setAttribute('aria-label', `${kind.name}, ${T.upgrades(E.upgradesOf(t), kind.tracks.length * TD.config.maxLevel)}`);
+    ring.setAttribute('aria-label', `${kind.name}, ${T.upgrades(E.upgradesOf(t), kind.tracks.length * most)}`);
     const items = kind.tracks.map((track) => {
       const level = t.up[track];
       const cost = E.upgradeCost(t, track);
       const b = el('button', 'track');
       b.dataset.track = track;
-      const pips = el('span', 'pips');
-      for (let i = 0; i < TD.config.maxLevel; i++) pips.append(el('i', i < level ? 'on' : ''));
-      b.append(el('b', '', TD.tracks[track].name), el('small', '', trackValue(t.type, track, level)), pips, el('span', cost === null ? 'full' : 'price', cost ?? T.full));
+      const pips = hero ? el('span', 'rung', T.level(level)) : el('span', 'pips');
+      if (!hero) for (let i = 0; i < TD.config.maxLevel; i++) pips.append(el('i', i < level ? 'on' : ''));
+      b.append(el('b', '', (hero ? TD.hero.track : TD.tracks)[track].name), el('small', '', trackValue(t.type, track, level)), pips, el('span', cost === null ? 'full' : 'price', cost ?? T.full));
       return b;
     });
-    const sell = el('button', 'track');
-    sell.id = 'sell';
-    sell.append(el('b', '', T.sell), el('span', 'price', E.sellValue(t)));
-    items.splice(3, 0, sell);
-    items.forEach((b, i) => { const a = (i / 6) * Math.PI * 2; b.style.setProperty('--x', Math.sin(a).toFixed(3)); b.style.setProperty('--y', (-Math.cos(a)).toFixed(3)); });
+    // Eight for the hero, in a square around him. A tower has five, and selling at the bottom.
+    if (hero) items.forEach((b, i) => { const [x, y] = [[1, -1], [0, -1], [-1, -1], [1, 0], [-1, 0], [1, 1], [0, 1], [-1, 1]][i]; b.style.setProperty('--x', x); b.style.setProperty('--y', y); });
+    else {
+      const sell = el('button', 'track');
+      sell.id = 'sell';
+      sell.append(el('b', '', T.sell), el('span', 'price', E.sellValue(t)));
+      items.splice(3, 0, sell);
+    }
+    if (!hero) items.forEach((b, i) => { const a = (i / 6) * Math.PI * 2; b.style.setProperty('--x', Math.sin(a).toFixed(3)); b.style.setProperty('--y', (-Math.cos(a)).toFixed(3)); });
     ring.style.setProperty('--tone', kind.color);
     ring.replaceChildren(...items);
   }
@@ -164,6 +170,12 @@
   };
   // One finger: place the chosen tower, or slide the map. Two fingers: closer or farther.
   const fingers = new Map();
+  // The hero goes to the place on the path nearest to the finger. Beyond his border he goes only up to it.
+  function send(e) {
+    const [x, y] = spot(e), to = R.pathAt(x, y);
+    try { localStorage.setItem('td-hero', '1'); } catch { /* private window */ }
+    if (!E.sendHero(game, to.dist)) toast(T.heroGate);
+  }
   let slide = null; // where a press started, and whether it became a slide or a pinch
   const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -174,11 +186,17 @@
     if (fingers.size === 1) {
       slide = { at: spot(e), moved: false };
       ui.hover = padAt(e);
-    } else { slide = { at: spot(e), moved: true }; ui.hover = null; }
+      ui.lead = !ui.picked && R.heroAt(game, ...spot(e)) ? { moved: false } : null; // a finger on the hero can lead him along
+    } else { ui.lead = null; slide = { at: spot(e), moved: true }; ui.hover = null; }
   });
   canvas.addEventListener('pointermove', (e) => {
     const old = fingers.get(e.pointerId), now = spot(e);
     if (!old) { if (e.pointerType === 'mouse') ui.hover = padAt(e); return; }
+    if (ui.lead) {
+      if (ui.lead.moved || Math.hypot(now[0] - slide.at[0], now[1] - slide.at[1]) > 12) { if (ui.selected) select(null); ui.lead.moved = true; E.sendHero(game, R.pathAt(...now).dist); }
+      fingers.set(e.pointerId, now);
+      return;
+    }
     if (fingers.size === 2) {
       const other = [...fingers].find(([id]) => id !== e.pointerId)[1], far = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
       R.zoom(far(now) / far(old), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
@@ -190,15 +208,20 @@
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = spot(e); R.zoom(Math.exp(-e.deltaY * 0.0014), x, y); }, { passive: false });
   canvas.addEventListener('pointerleave', () => { if (!drag) ui.hover = null; });
-  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = null; });
+  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); ui.hover = ui.lead = null; });
   canvas.addEventListener('pointerup', (e) => {
     const mine = fingers.delete(e.pointerId);
     if (e.pointerType !== 'mouse') ui.hover = null;
+    const lead = ui.lead;
+    ui.lead = null;
+    if (mine && running && lead) return lead.moved ? send(e) : select(ui.selected === game.hero ? null : game.hero);
     if (!mine || !running || slide.moved || (drag && drag.moved)) return; // a drag from a card is finished above
     const { x, y } = ui.picked ? padAt(e) : cellOf(e);
     const tower = E.towerAt(game, x, y) || (!ui.picked && R.towerAt(game, ...spot(e)));
     if (tower) return select(tower === ui.selected ? null : tower);
     if (!ui.picked) {
+      const walk = E.pathCells.has(`${x},${y}`) && (!ui.selected || ui.selected === game.hero) && (ui.selected || R.pathAt(...spot(e)).dist >= E.gate - 1.5);
+      if (walk) { if (ui.selected) select(null); return send(e); }
       if (ui.selected) return select(null);
       if (E.canBuild(game, x, y)) toast(T.pickFirst);
       return;
@@ -447,7 +470,7 @@
   function adopt(g) {
     game = TD.game = g;
     E.enter(g.stage);
-    ui.selected = ui.picked = ui.hover = null;
+    ui.selected = ui.picked = ui.hover = ui.lead = null;
     document.body.dataset.world = TD.stages[g.stage - 1].world;
     speed = 1;
     shop();
@@ -460,6 +483,7 @@
     const news = Object.values(TD.towers).find((t) => t.world && TD.stages.findIndex((s) => s.world === t.world) === stage - 1); // a tower that joins here
     if (bonus) toast(T.bonusGiven(bonus));
     if (news) setTimeout(() => toast(T.newTower(news.name)), bonus ? 1900 : 300);
+    if (!read('td-hero')) setTimeout(() => { if (running) toast(T.heroHint, 5000); }, (bonus ? 1900 : 0) + (news ? 1900 : 0) + 400); // until he was sent somewhere once
   }
   const restart = () => begin(game.stage);
 

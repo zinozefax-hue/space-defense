@@ -32,6 +32,7 @@ function play(list, stage = 1) {
       let ok = false;
       if (want === 'up' || !spots.some((o) => E.canBuild(g, o.x, o.y))) { // no platform left: only upgrades
         const all = g.towers.flatMap((t) => TD.towers[t.type].tracks.map((k) => ({ t, k, cost: E.upgradeCost(t, k) })));
+        for (const k of ['power', 'rate', 'chain']) all.push({ t: g.hero, k, cost: E.upgradeCost(g.hero, k) });
         const best = all.filter((o) => o.cost !== null).sort((a, b) => a.cost - b.cost)[0];
         ok = !!best && E.upgrade(g, best.t, best.k);
       } else {
@@ -222,6 +223,48 @@ test('every extra guided missile is a whole one, and leaves by itself after the 
   assert.ok(gaps[2] > 3, 'then the silo fills again: ' + gaps);
 });
 
+test('the hero walks only on the last third of the path, and strikes with both hands whoever comes near', () => {
+  for (let stage = 1; stage <= TD.stages.length; stage++) {
+    const g = E.create(stage);
+    assert.ok(E.gate >= E.pathLength * 0.6 && E.gate <= E.pathLength * 0.7);
+    assert.equal(E.sendHero(g, 1), false, 'too far');
+    for (let i = 0; i < 60 * 60; i++) E.step(g, 1 / 60); // walks between waves too
+    assert.ok(g.hero.dist > E.gate && g.hero.dist < E.gate + 1, 'stops at the border');
+    assert.equal(E.sendHero(g, E.pathLength - 3), true);
+    for (let i = 0; i < 60 * 60; i++) E.step(g, 1 / 60);
+    assert.equal(g.hero.dist, E.pathLength - 3);
+  }
+  const g = E.create();
+  E.startWave(g);
+  g.queue = [{ type: 'tank', at: 0 }, { type: 'tank', at: 0 }, { type: 'grunt', at: 999 }];
+  E.step(g, 1 / 60);
+  g.enemies.forEach((e, i) => { e.dist = g.hero.dist - 1 - i * 0.5; });
+  g.events = [];
+  E.step(g, 1 / 60);
+  assert.ok(g.enemies.every((e) => e.hp < e.maxHp), 'one hand for each');
+  assert.equal(g.events.find((e) => e.type === 'hero').hands.length, 2);
+});
+
+test('the hero has 80 dear upgrades, every one of them changes something, and they are saved', () => {
+  const g = E.create();
+  g.money = 1e9;
+  let count = 0;
+  for (const k of TD.hero.tracks) {
+    for (let last = 0; E.upgradeCost(g.hero, k) !== null; count++) {
+      const cost = E.upgradeCost(g.hero, k), before = JSON.stringify(E.heroStats(g.hero.up));
+      assert.ok(cost > last, 'each one is dearer');
+      last = cost;
+      assert.ok(E.upgrade(g, g.hero, k));
+      assert.notEqual(JSON.stringify(E.heroStats(g.hero.up)), before);
+    }
+  }
+  assert.equal(count, 80);
+  const back = E.load(JSON.parse(JSON.stringify(E.save(g))));
+  assert.deepEqual(back.hero.up, g.hero.up);
+  assert.deepEqual(E.save(back), E.save(g));
+  assert.equal(E.load({ ...E.save(g), hero: undefined }).hero.up.power, 0, 'a game from before the hero gets a new one');
+});
+
 test('scenery never sits on the path', () => {
   for (let stage = 1; stage <= TD.stages.length; stage++) {
     E.create(stage);
@@ -269,7 +312,8 @@ test('armor weakens the laser, a blob splits into three', () => {
     for (let i = 0; i < seconds * 60; i++) E.step(g, 1 / 60);
     return g;
   };
-  assert.equal(run('laser', 'tank', 0.05).enemies[0].hp, 150 - 3);
+  const [hurt] = run('laser', 'tank', 0.05).enemies;
+  assert.equal(hurt.hp, hurt.maxHp - 3);
   const g = run('laser', 'blob', 0.05);
   g.enemies[0].hp = 1;
   for (let i = 0; i < 40 && g.enemies[0].type === 'blob'; i++) E.step(g, 1 / 60);
@@ -314,6 +358,7 @@ test('stars: three when at most one gets in, two for two, one for more; the bonu
   g.status = 'won';
   for (const [passed, stars] of [[0, 3], [1, 3], [2, 2], [3, 1], [9, 1]]) assert.equal(E.stars({ ...g, passed }), stars);
   const h = E.create();
+  h.hero.wait = Infinity; // the hero would stop them
   E.startWave(h);
   h.queue = [{ type: 'grunt', at: 0 }, { type: 'tank', at: 0 }, { type: 'grunt', at: 9999 }];
   for (let i = 0; i < 60 * 130; i++) E.step(h, 1 / 60);
