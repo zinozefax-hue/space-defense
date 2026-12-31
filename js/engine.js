@@ -80,7 +80,7 @@
       g.events.push({ type: 'storm', x: h.x, y: h.y, struck: inRange.map(body) });
       for (const e of inRange) hit(g, e, s.storm, false, s.pierce);
     }
-    if (h.wait) return;
+    if (h.wait || !inRange.some((e) => e.hp > 0)) return; // the storm may have left nobody to strike
     // One bolt from each hand: to two different enemies, or both to the only one there is.
     const taken = [], hands = [0, 1].map((i) => {
       let at = inRange.filter((e) => e.hp > 0)[0] && (inRange.find((e) => e.hp > 0 && !taken.includes(e)) || inRange.find((e) => e.hp > 0)), power = s.damage;

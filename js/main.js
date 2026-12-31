@@ -503,7 +503,10 @@
   }
 
   const STEP = 1 / 60;
+  // One thing that goes wrong is skipped, and the game goes on; it must never freeze.
+  const safely = (what) => { try { what(); } catch (e) { console.error(e); } };
   function frame(now) {
+    requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - lastTime) / 1000 || 0);
     lastTime = now;
     if (running) {
@@ -511,13 +514,11 @@
       while (debt >= STEP) { E.step(game, STEP); debt -= STEP; }
       const events = game.events;
       game.events = [];
-      events.forEach(handle);
-      refresh();
+      events.forEach((e) => safely(() => handle(e)));
+      safely(refresh);
     }
-    R.follow(dt);
-    placeRing();
-    R.draw(canvas, game, ui, now / 1000, running ? dt : 0);
-    requestAnimationFrame(frame);
+    safely(() => { R.follow(dt); placeRing(); });
+    safely(() => R.draw(canvas, game, ui, now / 1000, running ? dt : 0));
   }
 
   function layout() {

@@ -293,6 +293,22 @@ test('the hero brings his upgrades along to the next stage and the next world', 
   assert.deepEqual(E.create(8).hero.up, E.create(8, 0, { power: 'x', storm: -3 }).hero.up, 'a broken note is harmless');
 });
 
+test('a storm that kills everyone near the hero leaves nothing for his hands, and that is fine', () => {
+  const g = E.create();
+  g.money = 1e6;
+  E.upgrade(g, g.hero, 'storm');
+  E.startWave(g);
+  g.queue = [{ type: 'grunt', at: 0 }, { type: 'grunt', at: 0 }, { type: 'grunt', at: 999 }];
+  E.step(g, 1 / 60);
+  for (const e of g.enemies) Object.assign(e, { dist: g.hero.dist - 0.5, hp: 1 });
+  g.hero.storm = g.hero.wait = 0;
+  g.events = [];
+  E.step(g, 1 / 60);
+  assert.equal(g.enemies.length, 0);
+  assert.ok(g.events.some((e) => e.type === 'storm'));
+  assert.ok(!g.events.some((e) => e.type === 'hero'), 'no strike at nobody');
+});
+
 test('scenery never sits on the path', () => {
   for (let stage = 1; stage <= TD.stages.length; stage++) {
     E.create(stage);
