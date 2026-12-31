@@ -360,7 +360,7 @@
     const button = (label, cls, action) => { const b = el('button', cls, label); b.addEventListener('click', action); return b; };
     const row = (types, name) => {
       const r = el('div', 'parade');
-      for (const type of types) { const c = el('canvas'); r.append(c); requestAnimationFrame(() => R.icon(c, name, type)); }
+      for (const type of types) { const c = el('canvas'); c.dataset.icon = `${name}/${type}`; r.append(c); requestAnimationFrame(() => R.icon(c, name, type)); }
       return r;
     };
     if (kind === 'intro') {
@@ -505,6 +505,19 @@
   const STEP = 1 / 60;
   // One thing that goes wrong is skipped, and the game goes on; it must never freeze.
   const safely = (what) => { try { what(); } catch (e) { console.error(e); } };
+  // A tablet can wipe all the pictures of a page at once (its graphics chip restarted, or the game was long in the background).
+  // Then everything is painted again and the game goes on, instead of smearing over an empty screen.
+  function mend() {
+    if (document.hidden || !R.wiped()) return;
+    R.repair(canvas); for (const wait of [0, 800, 2500]) setTimeout(() => safely(stills), wait); // the small ones come back a moment later
+  }
+  function stills() {
+    shop(); paintWorlds();
+    document.querySelectorAll('canvas[data-icon]').forEach((c) => R.icon(c, ...c.dataset.icon.split('/')));
+  }
+  setInterval(() => safely(mend), 700);
+  document.addEventListener('visibilitychange', () => safely(mend));
+  document.addEventListener('contextrestored', () => setTimeout(() => safely(stills), 50), true);
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - lastTime) / 1000 || 0);

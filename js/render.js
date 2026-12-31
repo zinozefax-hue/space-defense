@@ -42,7 +42,7 @@
   function resize(canvas) {
     const b = canvas.parentElement.getBoundingClientRect();
     if (b.width < 2 || b.height < 2) return;
-    view.w = b.width; view.h = b.height; view.ratio = Math.min(2, window.devicePixelRatio || 1);
+    view.w = b.width; view.h = b.height; view.ratio = Math.min(2, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(2.8e6 / (b.width * b.height)))); // sharp, but not more than a tablet can carry
     canvas.width = Math.round(view.w * view.ratio); canvas.height = Math.round(view.h * view.ratio);
     view.fit = Math.min(view.w / (map.cols + map.rows + 0.6), view.h / ((map.cols + map.rows) * K + 2.1));
     // Start close, with the castle in the middle and the map as wide as the screen.
@@ -50,13 +50,14 @@
     view.hw = Math.max(view.fit, 24, Math.min(view.fit * 1.75, cover));
     view.x = view.w / 2 - heart[0] * view.hw; view.y = view.h / 2 - (heart[1] - 0.4) * view.hw;
     clampCamera();
-    sky = document.createElement('canvas'); sky.width = canvas.width; sky.height = canvas.height; A.sky(sky);
+    paintSky(canvas);
     bake();
   }
+  function paintSky(canvas) { release(sky); sky = blank(canvas.width, canvas.height); A.sky(sky); }
   function bake() {
-    pictures = new Map(); used = 0; bakedAt = view.hw;
-    const s = Math.min(view.hw * view.ratio, 3400 / (U.x1 - U.x0));
-    fort = document.createElement('canvas'); fort.width = Math.ceil((U.x1 - U.x0) * s); fort.height = Math.ceil((U.y1 - U.y0) * s);
+    forgetPictures(); release(fort); bakedAt = view.hw;
+    const s = Math.min(view.hw * view.ratio, Math.sqrt(7e6 / ((U.x1 - U.x0) * (U.y1 - U.y0))));
+    fort = blank(Math.ceil((U.x1 - U.x0) * s), Math.ceil((U.y1 - U.y0) * s));
     const c = fort.getContext('2d'); c.scale(s, s); c.translate(-U.x0, -U.y0); A.fortress(c, map, TD.engine.pathCells);
   }
   function pan(dx, dy) { view.x += dx; view.y += dy; clampCamera(); }
@@ -89,26 +90,61 @@
   function heroAt(g, sx, sy) { const [u, v] = P(g.hero.x, g.hero.y), a = (sx - view.x) / view.hw - u, b = (sy - view.y) / view.hw - v, most = Math.max(0.42, 22 / view.hw); return Math.abs(a) < most && b < 0.3 && b > -1.5; }
 
   // ---- ready-made pictures; box = [left, top, right, bottom] in cells
-  // Tablets have little picture memory, so past ROOM pixels the ones unused for longest are let go.
-  const ROOM = 24e6, made = {}; // made = how many pictures of each kind were painted, and their pixels
+  // A tablet's graphics chip gives up when it has to hold thousands of small pictures, and then every picture on the
+  // page is wiped at once. So the small ones share a few big sheets, and only the big ones (the nets) have their own.
+  // When all the sheets are full, the one unused for longest is wiped and filled again.
+  const SHEET = 1024, SHEETS = 16, ROOM = 8e6, GAP = 2, made = { count: 0, sheets: 0, wipes: 0, repairs: 0 };
+  let sheets = [], open = null, clock = 0, lost = false, repairedAt = -9e9;
+  function blank(w, h) { const p = document.createElement('canvas'); p.width = w; p.height = h; p.addEventListener('contextlost', () => { if (p.width) lost = true; }); return p; }
+  function release(p) { if (p) p.width = p.height = 0; } // gives the memory back at once
+  function forgetPictures() { for (const p of pictures.values()) if (!p.sheet) release(p.img); for (const q of sheets) release(q.img); pictures = new Map(); sheets = []; open = null; used = 0; }
+  function drop(key) { const p = pictures.get(key); if (!p) return; pictures.delete(key); if (!p.sheet) { used -= p.w * p.h; release(p.img); } }
+  function place(w, h) { // a free spot on the open sheet, in a row of about the same height
+    const spot = () => {
+      let row = open.rows.find((r) => r.h >= h && r.h <= h * 1.35 && r.x + w <= SHEET);
+      if (!row) { if (open.y + h > SHEET) return null; row = { x: 0, y: open.y, h: Math.min(Math.ceil(h * 1.1), SHEET - open.y) }; open.y += row.h; open.rows.push(row); }
+      const at = { x: row.x, y: row.y }; row.x += w; return at;
+    };
+    let at = open && spot();
+    if (!at) {
+      if (sheets.length < SHEETS) { const img = blank(SHEET, SHEET); open = { img, c: img.getContext('2d') }; sheets.push(open); made.sheets++; }
+      else { open = sheets.reduce((p, q) => (q.last < p.last ? q : p)); for (const k of open.keys) pictures.delete(k); open.c.setTransform(1, 0, 0, 1, 0, 0); open.c.clearRect(0, 0, SHEET, SHEET); made.wipes++; }
+      open.rows = []; open.keys = []; open.y = 0; open.last = clock; at = spot();
+    }
+    return at;
+  }
   function picture(key, box, paint) {
     let p = pictures.get(key);
-    if (p) { pictures.delete(key); pictures.set(key, p); } // most recently used goes last
-    else {
-      const s = bakedAt * view.ratio; p = document.createElement('canvas'); p.width = Math.ceil((box[2] - box[0]) * s) + 1; p.height = Math.ceil((box[3] - box[1]) * s) + 1;
-      const c = p.getContext('2d'); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); p.span = [p.width / s, p.height / s]; pictures.set(key, p);
-      used += p.width * p.height; const kind = key.replace(/[0-9,.|/-].*/, ''), n = (made[kind] ??= [0, 0]); n[0]++; n[1] += p.width * p.height;
-      for (const [k, q] of pictures) { if (used <= ROOM || q === p) break; used -= q.width * q.height; q.width = q.height = 0; pictures.delete(k); }
-    }
+    if (!p) {
+      const s = bakedAt * view.ratio, w = Math.ceil((box[2] - box[0]) * s) + 1, h = Math.ceil((box[3] - box[1]) * s) + 1, own = Math.max(w, h) > SHEET / 2;
+      p = { w, h, x: 0, y: 0, span: [w / s, h / s], sheet: null }; made.count++;
+      if (own) { p.img = blank(w, h); used += w * h; } else { Object.assign(p, place(w + GAP, h + GAP)); p.sheet = open; p.img = open.img; open.keys.push(key); }
+      const c = own ? p.img.getContext('2d') : open.c;
+      c.save(); c.setTransform(1, 0, 0, 1, p.x, p.y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); c.restore();
+      pictures.set(key, p);
+      if (own) for (const [k, q] of pictures) { if (used <= ROOM) break; if (!q.sheet && q !== p) drop(k); }
+    } else if (!p.sheet) { pictures.delete(key); pictures.set(key, p); } // most recently used goes last
+    if (p.sheet) p.sheet.last = ++clock;
     return p;
   }
+  // Were the pictures wiped? The browser says so, and one point of the sky tells too: it is never see-through.
+  const probe = blank(1, 1).getContext('2d', { willReadFrequently: true });
+  function wiped() { if (!sky) return false; if (lost) return true; probe.clearRect(0, 0, 1, 1); probe.drawImage(sky, 0, 0, 1, 1, 0, 0, 1, 1); return probe.getImageData(0, 0, 1, 1).data[3] === 0; }
+  // Paints everything again; the camera stays where it is. After each fall the pictures are a little lighter, so it does not happen again.
+  function repair(canvas) {
+    const now = performance.now(); lost = false; made.repairs++;
+    if (now - repairedAt > 6000) view.ratio = Math.max(1, view.ratio * 0.85); // sooner than that it is still the same fall
+    repairedAt = now;
+    canvas.width = Math.round(view.w * view.ratio); canvas.height = Math.round(view.h * view.ratio); paintSky(canvas); bake();
+  }
+
   // How far each model really reaches [left, top, right, bottom]: no picture memory is wasted on empty margins.
   const REACH = {
     hero: [1.7, 2.9, 1.7, 0.55], grunt: [1.3, 2.7, 1.3, 0.6], scout: [1.4, 2.5, 1.4, 0.35], tank: [2.05, 2.5, 2.05, 0.7], crusher: [1.75, 3.25, 1.75, 0.75],
     blob: [1.4, 2.6, 1.4, 0.7], mini: [1, 1.95, 1, 0.6], drone: [1.9, 2.2, 1.9, 0.35], manta: [1.45, 2.35, 1.45, 0.8], mothership: [1.95, 2.6, 1.95, 0.9],
   };
   const boxOf = (type, r) => { const [a, b, d, e] = REACH[type] ?? [2.7, 3.1, 2.7, 1.4]; return [-a * r, -b * r, d * r, e * r]; };
-  const stamp = (c, key, box, paint) => { const p = picture(key, box, paint); c.drawImage(p, box[0], box[1], p.span[0], p.span[1]); };
+  const stamp = (c, key, box, paint) => { const p = picture(key, box, paint); c.drawImage(p.img, p.x, p.y, p.w, p.h, box[0], box[1], p.span[0], p.span[1]); };
   const ring = (c, x, y, r, col, w) => { c.beginPath(); c.ellipse(x, y, Math.max(0, r), Math.max(0, r * K), 0, 0, TAU); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
 
   const rankOf = (upgrades) => (upgrades >= 25 ? 3 : upgrades >= 13 ? 2 : upgrades >= 5 ? 1 : 0);
@@ -249,7 +285,7 @@
   function drawNets(c, g, dt) {
     const towers = g.towers.filter((w) => w.type === 'particle'); if (!towers.length) return;
     const key = 'nets' + towers.map((w) => `${w.x},${w.y},${w.up.range}`).sort().join('|');
-    if (NET.key !== key) { const old = pictures.get(NET.key); if (old) { used -= old.width * old.height; old.width = old.height = 0; pictures.delete(NET.key); } NET.key = key; }
+    if (NET.key !== key) { drop(NET.key); NET.key = key; }
     const lay = () => stamp(c, key, floor, (k) => weave(k, towers)), round = (w, r) => { const [u, v] = P(w.x, w.y); c.moveTo(u + r * Math.SQRT2, v); c.ellipse(u, v, r * Math.SQRT2, r * Math.SQRT2 * K, 0, 0, TAU); };
     let opening = false; const size = new Map();
     for (const w of towers) { const age = (NET.ages.get(w) ?? 0) + dt; NET.ages.set(w, age); const down = age >= DROP; if (!down) opening = true; size.set(w, down ? under(w).range + 0.6 : 0); }
@@ -341,7 +377,7 @@
     stamp(c, `${w.type}-${p.id}/${yaw}/${step}`, [-half, -half, half, half], (q) => { q.scale(r, r); PARTS.paint(q, p.faces, PARTS.tumbling((yaw * TAU) / 4, p.axis, (step / STEPS) * TAU)); });
     c.restore();
   }
-  function burst(x, y, n, colors, speed, size) { for (let i = 0; i < n && bits.length < 240; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 1.1, age: 0, life: 0.35 + Math.random() * 0.45, size: size * (0.5 + Math.random()), color: colors[i % colors.length], spin: Math.random() * 6 }); } }
+  function burst(x, y, n, colors, speed, size) { for (let i = 0; i < n && bits.length < 160; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 1.1, age: 0, life: 0.35 + Math.random() * 0.45, size: size * (0.5 + Math.random()), color: colors[i % colors.length], spin: Math.random() * 6 }); } }
   const bodyAt = (p) => { const [u, v] = P(p.x, p.y); return [u, v - (p.air ? LIFT + 0.35 : 0.45)]; };
   function addEffect(e) {
     if (e.type === 'hero') { const { x, y } = e.hands[0][0]; knight.kick = 0; knight.aim = 0.8; if (Math.hypot(x - e.x, y - e.y) > 0.1) knight.to = Math.atan2(y - e.y, x - e.x); knight.to ??= 0; effects.push({ ...e, age: 0, life: 0.62 + Math.max(...e.hands.map((h) => h.length)) * 0.07 }); return; }
@@ -463,7 +499,7 @@
     return curveAt(b, (i - 1 + (far - steps[i - 1]) / (steps[i] - steps[i - 1])) / 60);
   }
   let smoke = []; // clouds that swell and thin out
-  const cloud = (u, v, size, life) => { if (smoke.length < 600) smoke.push({ u, v, size, life, age: 0, du: (Math.random() - 0.5) * 0.25, dv: (Math.random() - 0.5) * 0.2 }); };
+  const cloud = (u, v, size, life) => { if (smoke.length < 280) smoke.push({ u, v, size, life, age: 0, du: (Math.random() - 0.5) * 0.25, dv: (Math.random() - 0.5) * 0.2 }); };
   function drawSmoke(c, dt) {
     for (const p of smoke) {
       p.age += dt; p.u += p.du * dt; p.v += p.dv * dt; const k = p.age / p.life; if (k >= 1) continue;
@@ -538,7 +574,7 @@
     if (!sky) return;
     if (view.hw !== bakedAt && performance.now() - movedAt > 160) bake();
     const c = canvas.getContext('2d'), E = TD.engine, q = view.ratio, s = q * view.hw;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(sky, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, canvas.width, canvas.height); c.drawImage(sky, 0, 0);
     c.setTransform(q, 0, 0, q, 0, 0); birds(c, t); // far away in the sky: always behind the fortress, never over the play
     c.setTransform(s, 0, 0, s, view.x * q, view.y * q);
     c.drawImage(fort, U.x0, U.y0, U.x1 - U.x0, U.y1 - U.y0);
@@ -600,5 +636,5 @@
     else { const r = size / (type === 'tank' ? 3.5 : 2.95); c.translate(size * 0.5, size * (type === 'tank' ? 0.84 : 0.92)); c.scale(r, r); oval(c, 0.1, 0, 0.9, 0.16, 'rgba(84,34,96,.25)'); A.creatures[type].draw(c, 0.9, 0.3); }
   }
 
-  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, heroAt, pathAt, px, draw, addEffect, clearEffects, icon, made };
+  TD.render = { view, enter, focus, follow, resize, pan, zoom, cellAt, towerAt, heroAt, pathAt, px, draw, addEffect, clearEffects, icon, made, wiped, repair };
 })();
